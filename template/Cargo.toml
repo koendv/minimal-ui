@@ -1,0 +1,14 @@
+# A user interface of minimal-ui, on the PC: copy this directory, set the
+# two paths to where the minimal-ui repository is, write src/forms.rs,
+# look at it with `cargo run -- n n s v`. SKILL.md, step by step.
+[package]
+name = "my-ui"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+[dependencies]
+minimal-ui = { path = "../minimal-ui", features = ["sim"] }
+
+[build-dependencies]
+minimal-ui-fonts = { path = "../tools/minimal-ui-fonts" }

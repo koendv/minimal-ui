@@ -1,0 +1,56 @@
+[package]
+name = "minimal-ui-esp32"
+version = "0.0.0"
+description = "minimal-ui on an ESP32 with an ST7789: the demo menu of mui_2bpp"
+edition = "2024"
+license = "MIT-0"
+publish = false
+
+[dependencies]
+minimal-ui = { path = "../../minimal-ui" }
+esp-hal = { version = "1.2.2", features = ["esp32", "unstable"] }
+esp-bootloader-esp-idf = { version = "0.6.0", features = ["esp32"] }
+esp-backtrace = { version = "0.20.0", features = ["esp32", "panic-handler", "println"] }
+esp-println = { version = "0.18.0", features = ["esp32"] }
+embedded-hal = "1.0"
+embedded-hal-bus = "0.3"
+# the Embassy example (src/bin/embassy.rs)
+esp-rtos = { version = "0.4.0", features = ["esp32", "embassy"] }
+embassy-executor = "0.10.0"
+embassy-sync = "0.8.0"
+embassy-time = "0.5.1"
+static_cell = "2"
+
+[build-dependencies]
+minimal-ui-fonts = { path = "../../tools/minimal-ui-fonts" }
+
+[features]
+# the screen printed on the console: v braille, i PNM
+view = ["minimal-ui/view"]
+image = ["minimal-ui/image"]
+# the SPI bytes on the console, for the board check (tools/board_check.py)
+stream = []
+# a bitmap of two tile rows, or of the whole screen; else one tile row
+rows2 = []
+full = []
+# no SPI transfers: the time of the CPU alone (drawing, colours)
+nospi = []
+# at the start, the time of the colour expansion of a whole screen alone
+bench = []
+# the stack painted at the start; its high-water mark after each update
+stack = []
+# minimal-ui's blocking SpiBus instead of the DMA bus
+blocking = []
+# src/bin/embassy.rs: the UI on core 0 beside the ticker, for comparison
+same-core = []
+
+[profile.release]
+# size first (INTENT.md, the limits); for speed, the whole firmware at
+# opt-level 3 (OVERVIEW.md, which build)
+opt-level = "z"
+debug = 2
+lto = "fat"
+codegen-units = 1
+
+[profile.dev]
+opt-level = "s"

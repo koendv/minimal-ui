@@ -1,0 +1,15 @@
+# The GIF of the demo menu for OVERVIEW.md and README.md: a walk through the
+# forms in the simulator, on the PY32F030's whole panel, a PNM a frame;
+# gif.py of arm-can-tool-gif makes the GIF.
+#   cargo run --release -- frames && python3 ../arm-can-tool-gif/gif.py frames ../../docs/py32f030_menu.gif
+[package]
+name = "demo-gif"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+[dependencies]
+minimal-ui = { path = "../../minimal-ui", features = ["sim"] }
+
+[build-dependencies]
+minimal-ui-fonts = { path = "../minimal-ui-fonts" }

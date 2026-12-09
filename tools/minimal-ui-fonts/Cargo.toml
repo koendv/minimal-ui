@@ -1,0 +1,13 @@
+[package]
+name = "minimal-ui-fonts"
+version = "0.0.0"
+description = "The fonts of minimal-ui: a port of fontconv.py of mui_2bpp, and the slimming to the characters of the forms"
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+publish = false
+
+[dependencies]
+freetype-rs = "0.38.0"
+sha2 = "0.11.1"
+ureq = "3.5.2"

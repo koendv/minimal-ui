@@ -1,0 +1,29 @@
+# The themes of mui_2bpp, the clut-dma demo's: light as menu_init() of
+# mui_2bpp, dark as esp32/main/colors.c. For the tests against mui_2bpp
+# (tests/mui_2bpp), which check the cluts against mui_2bpp's own bytes.
+#
+# The tool warns: the focus and the edit bar differ by hue alone, and the
+# slider's track is faint against the screen.
+#
+# After a change: tools/minimal-ui-theme makes themes/mui_2bpp.rs anew,
+#   cargo run -- -o ../../minimal-ui/themes/mui_2bpp.rs ../../minimal-ui/themes/mui_2bpp.toml
+
+[light]
+status  = ["#212121", "#EEEEEE"]
+title   = ["#1565C0", "#FFFFFF"]
+content = ["#212121", "#F5F5F5"]
+back    = ["#212121", "#F5F5F5"]
+focus   = ["#FFFFFF", "#2196F3"]
+edit    = ["#FFFFFF", "#F44336"]
+button  = ["#FFFFFF", "#1976D2"]
+slider  = ["#2196F3", "#E0E0E0"]
+
+[dark]
+status  = ["#E0E0E0", "#303030"]
+title   = ["#90CAF9", "#1E1E1E"]
+content = ["#E0E0E0", "#121212"]
+back    = ["#E0E0E0", "#121212"]
+focus   = ["#FFFFFF", "#2196F3"]
+edit    = ["#FFFFFF", "#F44336"]
+button  = ["#FFFFFF", "#1976D2"]
+slider  = ["#2196F3", "#424242"]

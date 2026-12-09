@@ -1,0 +1,9 @@
+# A theme of this user interface's own, instead of minimal-ui's default
+# (SKILL.md; STYLE.md §9.2): copy minimal-ui/themes/default.toml to
+# theme.toml, change the colours, make theme.rs with the tool, from the path
+# to the minimal-ui repository (as in Cargo.toml):
+#   cargo run --manifest-path ../tools/minimal-ui-theme/Cargo.toml -- -o theme.rs theme.toml
+# then name theme.rs here. After a change of theme.toml, the tool again.
+#
+# [env]
+# MINIMAL_UI_THEME = { value = "theme.rs", relative = true }

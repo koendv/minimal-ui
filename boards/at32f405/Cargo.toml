@@ -1,0 +1,45 @@
+[package]
+name = "minimal-ui-at32f405"
+version = "0.0.0"
+description = "minimal-ui on the at32f405-app debugger board (AT32F405RCT7, ST7789 240x280): the demo menu of mui_2bpp"
+edition = "2024"
+license = "MIT-0"
+publish = false
+
+[dependencies]
+minimal-ui = { path = "../../minimal-ui" }
+at32f4xx-pac = { version = "0.4.0", features = ["at32f405", "rt", "critical-section"] }
+cortex-m = { version = "0.7.7", features = ["critical-section-single-core"] }
+cortex-m-rt = "0.7.5"
+panic-halt = "1.0.0"
+embedded-hal = "1.0"
+cst816t = { path = "../../cst816t" }
+touch-nav = { path = "../../touch-nav" }
+
+[build-dependencies]
+minimal-ui-fonts = { path = "../../tools/minimal-ui-fonts" }
+
+[features]
+# the screen printed on the console: v braille, i PNM
+view = ["minimal-ui/view"]
+image = ["minimal-ui/image"]
+# the SPI bytes on the console, for the board check (tools/board_check.py)
+stream = []
+# the blocking bus (the CPU writes the SPI) instead of DMA
+blocking = []
+# the stack's high-water mark after each line
+bench = []
+# the template's user interface (template/src/forms.rs) instead of the demo
+# menu: a status row of 24 pixels, 24-pixel icons, six content rows
+template = []
+
+[profile.release]
+# size first (INTENT.md, the limits); for speed, the whole firmware at
+# opt-level 3 (OVERVIEW.md, which build)
+opt-level = "z"
+debug = 2
+lto = "fat"
+codegen-units = 1
+
+[profile.dev]
+opt-level = "s"

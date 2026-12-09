@@ -1,0 +1,14 @@
+[workspace]
+members = ["minimal-ui", "minimal-ui-demo", "tools/minimal-ui-fonts", "tools/minimal-ui-theme", "touch-nav", "cst816t"]
+exclude = ["boards/esp32", "boards/esp32c3", "boards/stm32g0", "boards/at32f405", "boards/arm-can-tool", "boards/py32f030", "boards/tang_nano_20k", "template", "tools/arm-can-tool-gif", "tools/demo-gif", "tests/mui_2bpp"]
+resolver = "3"
+
+[workspace.package]
+edition = "2024"
+license = "MIT-0"
+authors = ["Koen De Vleeschauwer"]
+
+# tests optimized: the scroll-group walk renders thousands of frames;
+# overflow checks and debug assertions stay on
+[profile.test]
+opt-level = 2

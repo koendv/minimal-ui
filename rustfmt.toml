@@ -1,0 +1,4 @@
+# The style of the code: long lines, short structs on one line. Formatted:
+# minimal-ui, minimal-ui-fonts, minimal-ui-theme, cst816t, touch-nav (AGENTS.md); not the rest of the repository.
+max_width = 140
+use_small_heuristics = "Max"

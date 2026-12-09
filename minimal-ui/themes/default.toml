@@ -1,0 +1,35 @@
+# The default theme of minimal-ui. A copy is the start of a theme of your own.
+#
+# A role: [foreground, background], colours "#RRGGBB"; the slider: [marker, track].
+# Derived, unless given: focus_corner, edit_corner, button_corner (the bar's
+# background on the content background); the slider's screen (the content
+# background). A section left out of a theme of your own is this file's.
+#
+# The colours: black or white text; greys at rest; two blues of the iOS hue
+# for the focus and the edit mode, 0077EE with white text and AACCFF with
+# black, the one dark, the other light, swapped between the themes (STYLE.md,
+# §9). The blues, CCCCCC and 666666 are RGB444 values, shown exactly; the rest
+# is rounded to 16 levels a channel.
+#
+# After a change: tools/minimal-ui-theme makes themes/default.rs anew,
+#   cargo run -- -o ../../minimal-ui/themes/default.rs ../../minimal-ui/themes/default.toml
+
+[light]
+status  = ["#212121", "#F5F5F5"]
+title   = ["#000000", "#F5F5F5"]
+content = ["#000000", "#F5F5F5"]
+back    = ["#000000", "#F5F5F5"]
+focus   = ["#FFFFFF", "#0077EE"]
+edit    = ["#000000", "#AACCFF"]
+button  = ["#000000", "#CCCCCC"]
+slider  = ["#000000", "#CCCCCC"]
+
+[dark]
+status  = ["#E0E0E0", "#121212"]
+title   = ["#FFFFFF", "#121212"]
+content = ["#FFFFFF", "#121212"]
+back    = ["#FFFFFF", "#121212"]
+focus   = ["#000000", "#AACCFF"]
+edit    = ["#FFFFFF", "#0077EE"]
+button  = ["#FFFFFF", "#666666"]
+slider  = ["#FFFFFF", "#666666"]

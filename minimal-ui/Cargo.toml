@@ -1,0 +1,26 @@
+[package]
+name = "minimal-ui"
+version = "0.0.0"
+description = "Menus with anti-aliasing in a few kilobytes of RAM: the clut-dma memory design, 2 bpp bitmap, tile map, clut"
+edition.workspace = true
+license = "MIT-0 AND Apache-2.0"
+authors.workspace = true
+publish = false
+
+[features]
+# minimal-ui on the PC (std): the model of the ST7789, preview(), with
+# both printers
+sim = ["view", "image"]
+# the screen printed as braille (Menu::print(Print::Braille)), for looking
+view = []
+# the screen printed as a PNM bitmap (Menu::print(Print::Pnm)): with it the
+# colour expansion of the pixel format, also in a firmware whose engine
+# expands the colours itself
+image = []
+# the passes to an engine of the board, as clut_dma: Bus::start(), which a
+# board's bus overrides; ping-pong with a bitmap of two tile rows; the
+# cluts aligned to 128 bytes in the section .clut (DESIGN.md, clut-dma)
+clut-dma = []
+
+[dependencies]
+embedded-hal = "1.0"

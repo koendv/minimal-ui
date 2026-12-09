@@ -1,0 +1,62 @@
+[package]
+name = "minimal-ui-stm32g0"
+version = "0.0.0"
+description = "minimal-ui on a Nucleo-G0B1RE with an ST7789: the demo menu of mui_2bpp"
+edition = "2024"
+license = "MIT-0"
+publish = false
+
+[dependencies]
+minimal-ui = { path = "../../minimal-ui" }
+embassy-stm32 = { version = "0.6.0", features = ["stm32g0b1re", "memory-x", "time-driver-any", "exti", "unstable-pac"] }
+embassy-time = "0.5.1"
+cortex-m = { version = "0.7.7", features = ["critical-section-single-core"] }
+cortex-m-rt = "0.7.5"
+panic-halt = "1.0.0"
+embedded-hal = "1.0"
+embedded-hal-bus = "0.3"
+# the Embassy example (src/bin/embassy.rs)
+embassy-executor = { version = "0.10.0", features = ["platform-cortex-m", "executor-thread", "executor-interrupt"] }
+embassy-sync = "0.8.0"
+embedded-io = "0.7.1"
+embedded-io-async = "0.7.0"
+static_cell = "2"
+# the M0+ has no compare-and-swap: by critical section
+portable-atomic = { version = "1", features = ["critical-section"] }
+
+[build-dependencies]
+minimal-ui-fonts = { path = "../../tools/minimal-ui-fonts" }
+
+[features]
+# the screen printed on the console: v braille, i PNM
+view = ["minimal-ui/view"]
+image = ["minimal-ui/image"]
+# the SPI bytes on the console, for the board check (tools/board_check.py)
+stream = []
+# the time of the SPI alone at startup
+bench = []
+# the blocking SpiBus of minimal-ui instead of DMA
+blocking = []
+# no SPI (with blocking): the time of the computation alone
+nospi = []
+# src/bin/embassy.rs: the ticker in thread mode, beside the UI, for comparison
+ticker-low = []
+# a bitmap of the whole screen, 30 tile rows
+full = []
+# the ST7789 in RGB565
+rgb565 = []
+# an ILI9341 240 x 320 in RGB565 (ILI9341_ADAFRUIT), SPI1 at 8 MHz
+ili9341 = []
+# with ili9341: the sequence ILI9341_ESPRESSIF
+espressif = []
+
+[profile.release]
+# size first (INTENT.md, the limits); for speed, the whole firmware at
+# opt-level 3 (OVERVIEW.md, which build)
+opt-level = "z"
+debug = 2
+lto = "fat"
+codegen-units = 1
+
+[profile.dev]
+opt-level = "s"

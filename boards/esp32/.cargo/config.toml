@@ -1,0 +1,15 @@
+[target.xtensa-esp32-none-elf]
+runner = "espflash flash --monitor --chip esp32"
+
+[build]
+target = "xtensa-esp32-none-elf"
+rustflags = ["-C", "link-arg=-nostartfiles", "-C", "link-arg=-Tlinkall.x"]
+
+[unstable]
+build-std = ["core"]
+
+[env]
+# the ESP32-WROVER-B on the desk is revision 1.0; esp-hal asks for 3.0 by
+# default (errata of the older revisions, mostly PSRAM, which this demo does
+# not use)
+ESP_HAL_CONFIG_MIN_CHIP_REVISION = "100"

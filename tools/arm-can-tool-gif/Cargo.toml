@@ -1,0 +1,14 @@
+# The GIF of arm_can_tool's menus for OVERVIEW.md: a key sequence through
+# the menus in the simulator, a PNM a frame; gif.py makes the GIF.
+#   cargo run --release -- frames && python3 gif.py frames ../../docs/arm-can-tool-menu.gif
+[package]
+name = "arm-can-tool-gif"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+[dependencies]
+minimal-ui = { path = "../../minimal-ui", features = ["sim"] }
+
+[build-dependencies]
+minimal-ui-fonts = { path = "../minimal-ui-fonts" }

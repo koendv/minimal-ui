@@ -1,0 +1,11 @@
+[package]
+name = "minimal-ui-theme"
+version = "0.0.0"
+description = "The themes of minimal-ui: the cluts of a theme, from a TOML file to a Rust file, with its contrasts checked"
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+publish = false
+
+[dependencies]
+toml = "1.2"

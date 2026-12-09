@@ -1,0 +1,51 @@
+[package]
+name = "minimal-ui-tang-nano-20k"
+version = "0.0.0"
+description = "minimal-ui on the Tang Nano 20K builds of clut-dma (Gowin Cortex-M1, GoRV32; ST7789 240x280): the demo menu of mui_2bpp, the colours expanded in software or by clut_dma"
+edition = "2024"
+license = "MIT-0"
+publish = false
+
+[dependencies]
+minimal-ui = { path = "../../minimal-ui" }
+panic-halt = "1.0.0"
+embedded-hal = "1.0"
+
+[target.'cfg(target_arch = "arm")'.dependencies]
+cortex-m = { version = "0.7.7", features = ["critical-section-single-core"] }
+cortex-m-rt = "0.7.5"
+
+[target.'cfg(target_arch = "riscv32")'.dependencies]
+riscv = { version = "0.15", features = ["critical-section-single-hart"] }
+riscv-rt = { version = "0.16", features = ["single-hart"] }
+
+[build-dependencies]
+minimal-ui-fonts = { path = "../../tools/minimal-ui-fonts" }
+
+[features]
+# the screen printed on the console: v braille, i PNM
+view = ["minimal-ui/view"]
+image = ["minimal-ui/image"]
+# the colours expanded by clut_dma (the requests of minimal-ui's feature
+# clut-dma), the default; without it (--no-default-features) in software
+clut-dma = ["minimal-ui/clut-dma"]
+default = ["clut-dma"]
+# a bitmap of the whole screen, 30 tile rows; without it two tile rows (with
+# clut-dma two halves in ping-pong)
+full = []
+# Chinese; without it English: one translation a build, the text font of
+# that translation alone
+zh = []
+# the stack's high-water mark after each line
+bench = []
+
+[profile.release]
+# size first (INTENT.md, the limits); for speed, the whole firmware at
+# opt-level 3 (OVERVIEW.md, which build)
+opt-level = "z"
+debug = 2
+lto = "fat"
+codegen-units = 1
+
+[profile.dev]
+opt-level = "s"

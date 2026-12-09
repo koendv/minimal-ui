@@ -1,0 +1,22 @@
+# The tests of minimal-ui against mui_2bpp, in mui_2bpp's colours: the
+# theme as an application gives it, MINIMAL_UI_THEME (.cargo/config.toml)
+# naming minimal-ui/themes/mui_2bpp.rs. Not in the workspace, whose builds
+# have the default theme: cargo test, and cargo test --features clut-dma.
+[package]
+name = "minimal-ui-mui2bpp"
+version = "0.0.0"
+description = "The tests of minimal-ui against mui_2bpp, in mui_2bpp's colours; not published"
+edition = "2024"
+license = "MIT-0"
+authors = ["Koen De Vleeschauwer"]
+publish = false
+
+[features]
+# the tests through the passes of the feature clut-dma
+clut-dma = ["minimal-ui/clut-dma"]
+
+[dependencies]
+minimal-ui = { path = "../../minimal-ui", features = ["sim"] }
+
+[dev-dependencies]
+sha2 = "0.11.1"

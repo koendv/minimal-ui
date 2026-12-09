@@ -1,0 +1,55 @@
+[package]
+name = "minimal-ui-py32f030"
+version = "0.0.0"
+description = "minimal-ui on a PY32F030F28P6TU board with an ST7789 240x280 touch panel: the demo menu of mui_2bpp"
+edition = "2024"
+license = "MIT-0"
+publish = false
+
+[dependencies]
+minimal-ui = { path = "../../minimal-ui" }
+py32f0xx-hal = { version = "0.6.1", features = ["py32f030xx8"] }
+cortex-m = { version = "0.7.7", features = ["critical-section-single-core"] }
+cortex-m-rt = "0.7.5"
+panic-halt = "1.0.0"
+embedded-hal = "1.0"
+embedded-hal-bus = "0.3"
+nb = "1.1"
+cst816t = { path = "../../cst816t" }
+touch-nav = { path = "../../touch-nav" }
+
+[build-dependencies]
+minimal-ui-fonts = { path = "../../tools/minimal-ui-fonts" }
+
+[features]
+# the screen printed on the console: v braille, i PNM
+view = ["minimal-ui/view"]
+image = ["minimal-ui/image"]
+# the SPI bytes on the console, for the board check (tools/board_check.py)
+stream = []
+# the time of the SPI alone at startup, and the stack high-water mark
+bench = []
+# the blocking SpiBus of minimal-ui instead of DMA
+blocking = []
+# DMA with two buffers in ping-pong, the default: 360 bytes more RAM, a
+# whole screen 97.6 instead of 126.2 ms (at f239828, optimized for size);
+# with --no-default-features one buffer, the least RAM
+pingpong = []
+default = ["pingpong"]
+# SPI by GPIO (SCK PA5, MOSI PA7), about 1 MHz: a test without SPI1
+bitbang = []
+# CS (PA4) low for good, not raised between transactions: a test
+cs-low = []
+# the display lines toggled one at a time, once a second, for a meter
+toggle = []
+
+[profile.release]
+# size first (INTENT.md, the limits); for speed, the whole firmware at
+# opt-level 3 (OVERVIEW.md, which build)
+opt-level = "z"
+debug = 2
+lto = "fat"
+codegen-units = 1
+
+[profile.dev]
+opt-level = "s"

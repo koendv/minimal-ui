@@ -1,0 +1,6 @@
+[target.thumbv6m-none-eabi]
+runner = "probe-rs run --chip PY32F030x8"
+rustflags = ["-C", "link-arg=-Tlink.x"]
+
+[build]
+target = "thumbv6m-none-eabi"

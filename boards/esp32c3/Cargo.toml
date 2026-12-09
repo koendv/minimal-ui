@@ -1,0 +1,56 @@
+[package]
+name = "minimal-ui-esp32c3"
+version = "0.0.0"
+description = "minimal-ui on the Sunton ESP32-2424S012 (ESP32-C3, GC9A01): the demo menu of mui_2bpp"
+edition = "2024"
+license = "MIT-0"
+publish = false
+
+[dependencies]
+minimal-ui = { path = "../../minimal-ui" }
+cst816t = { path = "../../cst816t" }
+touch-nav = { path = "../../touch-nav" }
+esp-hal = { version = "1.2.3", features = ["esp32c3", "unstable"] }
+esp-bootloader-esp-idf = { version = "0.6.0", features = ["esp32c3"] }
+esp-backtrace = { version = "0.20.0", features = ["esp32c3", "panic-handler", "println"] }
+esp-println = { version = "0.18.0", features = ["esp32c3"] }
+embedded-hal = "1.0"
+embedded-hal-bus = "0.3"
+
+[build-dependencies]
+minimal-ui-fonts = { path = "../../tools/minimal-ui-fonts" }
+
+[features]
+# the screen printed on the console: v braille, i PNM
+view = ["minimal-ui/view"]
+image = ["minimal-ui/image"]
+# the SPI bytes on the console, for the board check (tools/board_check.py);
+# RGB444 only (the runs are of 3-byte units)
+stream = []
+# the time of the SPI alone at the start
+bench = []
+# the stack painted at the start; its high-water mark after each line, the
+# menu's part of it, and the size of Menu
+stack = []
+# minimal-ui's blocking SpiBus instead of the DMA bus
+blocking = []
+# RGB565 instead of RGB444 (COLMOD 0x03)
+rgb565 = []
+# the sequence GC9A01_ESPRESSIF instead of GC9A01_ADAFRUIT
+espressif = []
+# the panel flipped (Orientation::Flip): the test of the RAM size
+flip = []
+# the demo menu adapted to the round panel by SKILL.md and STYLE.md
+# (src/round.rs)
+round = []
+
+[profile.release]
+# size first (INTENT.md, the limits); for speed, the whole firmware at
+# opt-level 3 (OVERVIEW.md, which build)
+opt-level = "z"
+debug = 2
+lto = "fat"
+codegen-units = 1
+
+[profile.dev]
+opt-level = "s"

@@ -1,0 +1,4 @@
+144 Settings 设置
+202 Hello, World! 0123
+100 clip right
+37 left
