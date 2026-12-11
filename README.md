@@ -11,9 +11,9 @@ minimal-ui is a no_std Rust library for anti-aliased menus on small processors a
 The demo shown in the video:
 
 - PY32F030, 64 KiB flash, 8 KiB RAM.
-- 4 forms in English, 4 forms in Chinese
+- 4 forms in English, 4 forms in Chinese.
 - RAM: 1215 bytes display memory (VRAM on the _About_ form), 176 bytes menu, 904 bytes stack, 2295 bytes total.
-- flash: 27086 bytes for the menu, 36408 bytes total.
+- Flash: 27086 bytes for the menu, 36408 bytes total.
 
 | Board | Whole screen refresh | Focus move |
 |---|---|---|
@@ -30,14 +30,14 @@ A frame buffer stores an RGB colour for every pixel.
 A frame buffer for 240 × 280 pixels in RGB565 takes 134400 bytes of RAM.
 minimal-ui stores three smaller things instead:
 
-- **2 bits per pixel bitmap** each pixel is 0..3: no ink, ⅓ ink, ⅔ ink, ink
-- **8×8 tile map** each 8×8 tile has a 4-bit _role_: status, title, content, focus, edit, button, ...
-- **colour look-up table** 16 roles, each role has 4 RGB colours: background, ⅓ foreground + ⅔ background, ⅔ foreground + ⅓ background, foreground
+- **2 bits per pixel bitmap**: each pixel is 0..3: no ink, ⅓ ink, ⅔ ink, ink
+- **8×8 tile map**: each 8×8 tile has a 4-bit _role_: status, title, content, focus, edit, button, ...
+- **colour look-up table**: 16 roles, each role has 4 RGB colours: background, ⅓ foreground + ⅔ background, ⅔ foreground + ⅓ background, foreground
 
 The bitmap and the tile map hold from one row of tiles, for the least RAM, up to the whole screen. With a buffer of one tile row, the menu draws the screen one tile row (eight pixel rows) at a time, from the forms in flash. For a screen 240 pixels wide, one tile row takes 480 bytes of bitmap and 15 bytes of tile map. The DMA bus adds two buffers of one pixel row each: 720 bytes in RGB444. The colour look-up table is in flash.
 
 A pixel says only how much ink the pixel has, and the tile says which colour the ink is.
-A menu is mostly text. Four levels of ink is enough for anti-aliasing text. The font provides the anti-aliasing information.
+A menu is mostly text. Four levels of ink are enough for anti-aliasing text. The font provides the anti-aliasing information.
 
 Expansion: `pixel value + tile's role + colour look-up table → RGB → SPI`
 
@@ -100,7 +100,7 @@ The application's build.rs converts the fonts. The build step keeps only the cha
 
 The repo contains:
 
-- **AGENTS.md**: the repository, its commands and its rules.
+- **AGENTS.md**: the repository, the commands and the rules.
 - **SKILL.md**: a step-by-step recipe for agents.
 - **STYLE.md**: the rules for what a good menu looks like.
 - **`template/`**: a starting point.
@@ -174,13 +174,14 @@ On a real device, screendump is an optional console feature. Screendump gives:
 
 A companion project implements the colour expansion in Verilog, on an FPGA, as an Arm or RISC-V peripheral device: [clut-dma](https://github.com/koendv/clut-dma). The device reads the bitmap from RAM using DMA, applies colour, sends the RGB to the SPI device, and interrupts the processor when finished.
 
-With clut-dma, hardware expands the colours and streams pixels over SPI: on the Cortex-M1, a whole screen 2.5 times faster than in software.
+With clut-dma, hardware expands the colours and streams pixels over SPI: on the Cortex-M1, an update of the whole screen is 2.5 times faster than in software.
 
 With clut-dma, the bitmap holds two tile rows or the whole screen.
 
 - A bitmap of two tile rows uses the least RAM and gives the fastest update. The processor draws one tile row while clut-dma sends the other, and polls clut-dma between tile rows. Using interrupts, clut-dma interrupts the processor once per tile row: 30 times for 240 × 240 pixels, about once a millisecond.
 - A bitmap of the whole screen takes 17325 bytes for 240 × 280 pixels. The processor draws the whole bitmap once, then clut-dma sends the screen in one SPI write. Using interrupts, clut-dma interrupts the processor once at the end, so other tasks can run for about 26 ms.
-On the Cortex-M1 at 54 MHz, 240 × 240 pixels, SPI at 27 MHz: a whole screen takes 29.4 ms with two tile rows, 36.7 ms with the whole screen.
+
+On the Cortex-M1 at 54 MHz, 240 × 240 pixels, SPI at 27 MHz: an update of the whole screen takes 29.4 ms with a bitmap of two tile rows, 36.7 ms with a bitmap of the whole screen.
 
 ## AI
 
@@ -195,11 +196,11 @@ This project turned assumptions into measurements:
 1. A colour menu fits a small microcontroller. The demo runs on a PY32F030 at 48 MHz with 64 KiB flash and 8 KiB RAM. The menu in English and Chinese uses 2295 bytes of RAM. The whole firmware takes 36408 bytes of flash. A focus move takes 28.6 ms: below the 100 ms limit for a response that feels immediate.
 2. A menu needs no full frame buffer. A frame buffer for 240 × 280 pixels in RGB565 would take 134400 bytes. In minimal-ui, the menu takes only 2295 bytes of RAM, display memory included.
 3. Two bits per pixel are enough for anti-aliased menu text. A Chinese character at 24 pixels, with anti-aliasing, takes about 143 bytes of flash. The flash holds only the characters the forms use.
-4. The hardware extension offloads CPU work. With clut-dma, a GoRV32 RISC-V core at 24 MHz draws a whole screen in 59.4 ms. In software, the same screen takes 130.0 ms. Both measurements ran on a Tang Nano 20K FPGA, with 240 × 240 pixels and SPI at 12 MHz.
+4. The hardware extension offloads CPU work. With clut-dma, on a GoRV32 RISC-V core at 24 MHz, an update of the whole screen takes 59.4 ms. In software, the same update takes 130.0 ms. Both measurements ran on a Tang Nano 20K FPGA, with 240 × 240 pixels and SPI at 12 MHz.
 
 ## Licence
 
-Commercial use of my code allowed without attribution. The fonts in the firmware keep their own licences.
+Commercial use of the code is allowed without attribution. The fonts in the firmware keep their own licences.
 
 - MIT No Attribution (MIT-0) for the project’s own code and documentation.
 - Apache License 2.0 (Apache-2.0) for the Material Symbols Outlined font.
