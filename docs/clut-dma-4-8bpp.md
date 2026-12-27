@@ -146,8 +146,8 @@ from clut-dma's own `tb/ref.c`.
   (CLUT-ENGINE-PLAN.md, "The software expansion measured"). In software the
   CPU belongs to the display for the whole update.
 - The Tang Nano 20K, Cortex-M1 at 54 MHz, SPI 27 MHz, the demo at 2 bpp, a
-  whole screen: in software 72.1 ms, by clut_dma 29.3 ms (OVERVIEW.md, at
-  minimal-ui `5235a99`).
+  whole screen: in software 71.4 ms, by clut_dma 28.3 ms (OVERVIEW.md, at
+  minimal-ui `4ae51e1`).
 - On the wire, the Tang Nano at 2 bpp by clut_dma (`~/src/clut-dma/sigrok`):
   SCK 26.98 MHz; a request of 2,880 bytes as long as its bits alone, no gap
   between its bytes.

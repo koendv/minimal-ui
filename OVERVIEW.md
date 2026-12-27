@@ -78,64 +78,65 @@ There is no task, no executor and no allocation. Each call applies the event, dr
 
 ## Measured
 
-On the code of `5235a99`: the demo menu, the default build of each board, optimized for size (opt-level `"z"`), RGB444, a bitmap of one tile row. The Tang Nano 20K: a bitmap of two tile rows, in software and with clut_dma, its default. The method: docs/measuring.md.
+On the code of `4ae51e1`: the demo menu, the default build of each board, optimized for size (opt-level `"z"`), RGB444, a bitmap of one tile row. The Tang Nano 20K: a bitmap of two tile rows, in software and with clut_dma, its default. The method: docs/measuring.md.
+
+Of the commits named in the documentation, `4ae51e1` and clut-dma `331ae31` are published; the others are of the development history, which is not.
 
 ### The time
 
 | Board | Core | SPI | Screen | Whole screen | The wire | Focus move | Status row |
 |---|---|---|---|---|---|---|---|
-| STM32G0B1 | Cortex-M0+, 64 MHz | DMA, 32 MHz | 240 × 240 | 41.5–41.7 ms | 21.6 ms | 13.4–14.0 ms | 4.4 ms |
-| AT32F405 | Cortex-M4F, 216 MHz | DMA, 27 MHz | 240 × 280 | 32.7 ms | 29.9 ms | 7.8–8.0 ms | 2.8 ms |
-| PY32F030 | Cortex-M0+, 48 MHz | DMA, 24 MHz | 240 × 280 | 97.6–98.0 ms | 33.6 ms | 27.3–28.6 ms | 9.1 ms |
-| ESP32-C3, at `d5e675d` | RISC-V, 160 MHz | DMA, 40 MHz | 240 × 240 | 27.9–28.3 ms | 17.3 ms | 8.9–9.7 ms | 3.5 ms |
-| Tang Nano 20K, software | Cortex-M1, 54 MHz | 27 MHz | 240 × 240 | 72.1 ms | 25.6 ms | 21.1 ms | – |
-| Tang Nano 20K, clut_dma | Cortex-M1, 54 MHz | 27 MHz | 240 × 240 | 29.3 ms | 25.6 ms | 8.7–9.6 ms | – |
-| Tang Nano 20K, software, at `65a477e` | GoRV32, 24 MHz | 12 MHz | 240 × 240 | 134.5 ms | 57.6 ms | 38.6 ms | – |
-| Tang Nano 20K, clut_dma, at `65a477e` | GoRV32, 24 MHz | 12 MHz | 240 × 240 | 59.7 ms | 57.6 ms | 16.3–17.7 ms | – |
+| STM32G0B1 | Cortex-M0+, 64 MHz | DMA, 32 MHz | 240 × 240 | 40.1–40.3 ms | 21.6 ms | 12.3–12.9 ms | 4.4 ms |
+| AT32F405 | Cortex-M4F, 216 MHz | DMA, 27 MHz | 240 × 280 | 32.4 ms | 29.9 ms | 7.6–7.7 ms | 2.8 ms |
+| PY32F030 | Cortex-M0+, 48 MHz | DMA, 24 MHz | 240 × 280 | 93.4–93.8 ms | 33.6 ms | 25.1–26.3 ms | 8.9 ms |
+| ESP32-C3 | RISC-V, 160 MHz | DMA, 40 MHz | 240 × 240 | 27.7–27.9 ms | 17.3 ms | 8.4–9.0 ms | 3.5 ms |
+| Tang Nano 20K, software | Cortex-M1, 54 MHz | 27 MHz | 240 × 240 | 71.4 ms | 25.6 ms | 20.7 ms | – |
+| Tang Nano 20K, clut_dma | Cortex-M1, 54 MHz | 27 MHz | 240 × 240 | 28.3 ms | 25.6 ms | 7.9–8.6 ms | – |
+| Tang Nano 20K, software | GoRV32, 24 MHz | 12 MHz | 240 × 240 | 134.6 ms | 57.6 ms | 38.1 ms | – |
+| Tang Nano 20K, clut_dma | GoRV32, 24 MHz | 12 MHz | 240 × 240 | 59.2 ms | 57.6 ms | 16.3–16.8 ms | – |
 
-- A whole screen: the start, home, refresh. A focus move: next, prev. The status row: a change of its icons, three tile rows. The Tang Nano's keys have no status change.
+- A whole screen: the start, home, refresh. A focus move: next, prev, in the main menu; in the settings form, over labels, 15.8 ms on the STM32G0B1, 8.0 on the AT32F405, 32.2 on the PY32F030, 9.9 on the ESP32-C3. The status row: a change of its icons, three tile rows. The Tang Nano's keys have no status change.
 - The wire: the bytes of a whole screen's pixels × 8 / the SPI clock. A whole screen takes at least the wire.
 - A range: several keys of a kind, over three runs. One figure: the same in every run.
-- The ESP32-C3 at `d5e675d`: CS raised after each DMA transfer, a pixel row each (with CS held low for good the panel froze once, the oscilloscope running): a whole screen 0.5 ms slower than at `5235a99`, a focus move up to 0.5 ms.
+- The ESP32-C3, since `d5e675d`: CS raised after each DMA transfer, a pixel row each (with CS held low for good the panel froze once, the oscilloscope running): a whole screen 0.5 ms slower than at `5235a99`, a focus move up to 0.5 ms.
 
 ### The Tang Nano 20K at 2, 4 and 8 bpp
 
-On the code of `0e84e72`, clut-dma `567cd42`: the demo menu on both cores, software and clut_dma on the same bitstream. 2 bpp a bitmap of two tile rows; 4 and 8 bpp strips of 8 pixel rows, with clut_dma two in ping-pong. 240 × 240 in RGB444. With clut_dma at 4 and 8 bpp the bytes on the wire are the PC's, every key of a 43-key walk, both cores (`tools/fpga_wire.py`).
+On the code of `4ae51e1`, clut-dma `331ae31`: the demo menu on both cores, software and clut_dma on the same bitstream. 2 bpp a bitmap of two tile rows; 4 and 8 bpp strips of 8 pixel rows, with clut_dma two in ping-pong. 240 × 240 in RGB444. The bytes on the wire are the PC's, every key of a 43-key walk, at every depth, in software and with clut_dma, on both cores (`tools/fpga_wire.py`).
 
 | Core | SPI | Depth | Whole screen, software | Whole screen, clut_dma | The wire | Focus move, software | Focus move, clut_dma |
 |---|---|---|---|---|---|---|---|
-| Cortex-M1, 54 MHz | 27 MHz | 2 bpp | 72.1 ms | 29.2 ms | 25.6 ms | 21.1 ms | 8.7–9.6 ms |
-| Cortex-M1, 54 MHz | 27 MHz | 4 bpp | 72.5 ms | 28.3 ms | 25.6 ms | 21.1 ms | 7.9–8.1 ms |
-| Cortex-M1, 54 MHz | 27 MHz | 8 bpp | 72.0 ms | 26.7 ms | 25.6 ms | 20.7 ms | 7.3–7.6 ms |
-| GoRV32, 24 MHz | 12 MHz | 2 bpp | 134.5 ms | 59.7 ms | 57.6 ms | 38.6 ms | 16.3–17.7 ms |
-| GoRV32, 24 MHz | 12 MHz | 4 bpp | 124.9 ms | 59.3 ms | 57.6 ms | 36.1 ms | 16.2–16.5 ms |
-| GoRV32, 24 MHz | 12 MHz | 8 bpp | 125.7 ms | 59.1 ms | 57.6 ms | 35.8–35.9 ms | 16.2–16.5 ms |
+| Cortex-M1, 54 MHz | 27 MHz | 2 bpp | 71.4 ms | 28.3 ms | 25.6 ms | 20.7 ms | 7.9–8.6 ms |
+| Cortex-M1, 54 MHz | 27 MHz | 4 bpp | 71.6 ms | 28.3 ms | 25.6 ms | 20.9 ms | 7.9–8.1 ms |
+| Cortex-M1, 54 MHz | 27 MHz | 8 bpp | 73.8 ms | 26.6 ms | 25.6 ms | 21.2 ms | 7.3–7.6 ms |
+| GoRV32, 24 MHz | 12 MHz | 2 bpp | 134.6 ms | 59.2 ms | 57.6 ms | 38.1 ms | 16.3–16.8 ms |
+| GoRV32, 24 MHz | 12 MHz | 4 bpp | 122.5 ms | 59.3 ms | 57.6 ms | 35.4 ms | 16.2–16.5 ms |
+| GoRV32, 24 MHz | 12 MHz | 8 bpp | 124.9 ms | 59.1 ms | 57.6 ms | 35.6–35.7 ms | 16.2–16.5 ms |
 
-- 2 bpp as in the table above, within 0.1 ms: the bitstreams with 4 and 8 bpp change nothing there.
+- 2 bpp: the figures of the table above.
 
-The memory at 4 and 8 bpp, as the memory table below (2 bpp there), on the same code: the menu's stack the most of three runs of the walk, the same in each.
+The memory at 4 and 8 bpp, as the memory table below (2 bpp there), on the same code: the menu's stack over three runs of the walk, the same in each.
 
 | Core | Depth | Display memory | `Menu` | The menu's stack | RAM in all | Firmware |
 |---|---|---|---|---|---|---|
-| Cortex-M1, software | 4 bpp | 1,320 B | 104 B | 972 B | 2,396 B | 27,626 B |
-| Cortex-M1, clut_dma | 4 bpp | 2,280 B + CLUTs 128 B | 112 B | 964 B | 3,484 B | 27,930 B |
-| Cortex-M1, software | 8 bpp | 2,280 B | 104 B | 900 B | 3,284 B | 26,982 B |
-| Cortex-M1, clut_dma | 8 bpp | 4,200 B + CLUTs 256 B | 112 B | 892 B | 5,460 B | 27,202 B |
-| GoRV32, software | 4 bpp | 1,320 B | 104 B | 796 B | 2,220 B | 30,456 B |
-| GoRV32, clut_dma | 4 bpp | 2,280 B + CLUTs 128 B | 112 B | 780 B | 3,300 B | 30,808 B |
-| GoRV32, software | 8 bpp | 2,280 B | 104 B | 748 B | 3,132 B | 29,880 B |
-| GoRV32, clut_dma | 8 bpp | 4,200 B + CLUTs 256 B | 112 B | 732 B | 5,300 B | 30,104 B |
+| Cortex-M1, software | 4 bpp | 1,320 B | 104 B | 956 B | 2,380 B | 27,662 B |
+| Cortex-M1, clut_dma | 4 bpp | 2,280 B + CLUTs 128 B | 112 B | 964 B | 3,484 B | 27,898 B |
+| Cortex-M1, software | 8 bpp | 2,280 B | 104 B | 884 B | 3,268 B | 26,966 B |
+| Cortex-M1, clut_dma | 8 bpp | 4,200 B + CLUTs 256 B | 112 B | 884 B | 5,452 B | 27,154 B |
+| GoRV32, software | 4 bpp | 1,320 B | 104 B | 796 B | 2,220 B | 30,328 B |
+| GoRV32, clut_dma | 4 bpp | 2,280 B + CLUTs 128 B | 112 B | 780 B | 3,300 B | 30,648 B |
+| GoRV32, software | 8 bpp | 2,280 B | 104 B | 748 B | 3,132 B | 29,752 B |
+| GoRV32, clut_dma | 8 bpp | 4,200 B + CLUTs 256 B | 112 B | 732 B | 5,300 B | 29,912 B |
 
 - The display memory: a strip of 8 pixel rows, 960 bytes at 4 bpp, 1,920 at 8; with clut_dma two; and the transmit row, 360. With clut_dma also the theme's two CLUTs in use, light and dark, in the RAM clut_dma reads. In software the CLUTs are constants of the firmware.
 - The GoRV32 at 8 bpp with clut_dma: of its 32 KiB of fbmem, 27.6 KiB are left for the stack.
-- The GoRV32 again on clut-dma `ab1ad4e`, its On-Chip RAM 32 KiB and its fbmem 32 KiB: the times of the table above the same, to the tenth of a millisecond; the bytes on the wire at 2, 4 and 8 bpp with clut_dma the same as the PC's, 43 of 43 keys.
 
-A bitmap of the whole screen at 2 bpp (the feature `full`) on the GoRV32, in its 32 KiB of fbmem, on clut-dma `ab1ad4e`: the screens after each key the same as with two tile rows, 43 of 43, in software and with clut_dma.
+A bitmap of the whole screen at 2 bpp (the feature `full`) on the GoRV32, in its 32 KiB of fbmem, on clut-dma `ab1ad4e`: the screens after each key the same as with two tile rows, 43 of 43, in software and with clut_dma. The figures below on the code of `4ae51e1`, clut-dma `331ae31`.
 
 | Engine | Whole screen | Focus move | Display memory | `Menu` | The menu's stack | RAM in all | Firmware |
 |---|---|---|---|---|---|---|---|
-| software | 129.3 ms | 36.9 ms | 15,210 B | 104 B | 732 B | 16,046 B | 28,600 B |
-| clut_dma | 71.5 ms | 21.2 ms | 15,210 B + cluts 256 B | 112 B | 668 B | 16,246 B | 28,536 B |
+| software | 130.4 ms | 37.0 ms | 15,210 B | 104 B | 716 B | 16,030 B | 28,440 B |
+| clut_dma | 70.9 ms | 20.8 ms | 15,210 B + cluts 256 B | 112 B | 668 B | 16,246 B | 28,376 B |
 
 - The display memory: the bitmap of 30 tile rows, 14,400 bytes, its tile map, 450, and the transmit row, 360.
 - With clut_dma the whole screen 12 ms slower than with two tile rows: the CPU draws the whole bitmap, then clut_dma sends it; with two tile rows the CPU draws while clut_dma sends.
@@ -144,24 +145,25 @@ A bitmap of the whole screen at 2 bpp (the feature `full`) on the GoRV32, in its
 
 | Board | Display memory | `Menu` | The menu's stack | RAM in all | Firmware |
 |---|---|---|---|---|---|
-| STM32G0B1 | 1,215 B | 128 B | 848 B | 2,191 B | 35,972 B |
-| AT32F405 | 1,215 B | 128 B | 780 B | 2,123 B | 35,544 B |
-| PY32F030 | 1,215 B | 128 B | 888 B | 2,231 B | 35,896 B |
-| ESP32-C3, at `d5e675d` | 1,215 B | – | 712 B | – | 134,528 B, the image |
-| Tang Nano 20K, Cortex-M1, software | 1,350 B | 104 B | 920 B | 2,374 B | 26,070 B |
-| Tang Nano 20K, Cortex-M1, clut_dma | 1,350 B + cluts 256 B | 112 B | 832 B | 2,550 B | 25,930 B |
-| Tang Nano 20K, GoRV32, software, at `65a477e` | 1,350 B | 104 B | 732 B | 2,186 B | 28,568 B |
-| Tang Nano 20K, GoRV32, clut_dma, at `65a477e` | 1,350 B + cluts 256 B | 112 B | 668 B | 2,386 B | 28,504 B |
+| STM32G0B1 | 1,215 B | 128 B | 908 B | 2,251 B | 35,956 B |
+| AT32F405 | 1,215 B | 128 B | 772 B | 2,115 B | 35,652 B |
+| PY32F030 | 1,215 B | 128 B | 872 B | 2,215 B | 35,916 B |
+| ESP32-C3 | 1,215 B | – | 712 B | – | 134,400 B, the image |
+| Tang Nano 20K, Cortex-M1, software | 1,350 B | 104 B | 872 B | 2,326 B | 26,122 B |
+| Tang Nano 20K, Cortex-M1, clut_dma | 1,350 B + cluts 256 B | 112 B | 816 B | 2,534 B | 25,986 B |
+| Tang Nano 20K, GoRV32, software | 1,350 B | 104 B | 716 B | 2,170 B | 28,408 B |
+| Tang Nano 20K, GoRV32, clut_dma | 1,350 B + cluts 256 B | 112 B | 668 B | 2,386 B | 28,376 B |
 
 - The display memory: what the application lends the menu, the bitmap and the tile map (495 bytes for one tile row, 990 for two) and the bus's buffers (two pixel rows, 720 bytes; on the Tang Nano one, 360). With clut_dma also the cluts, 256 bytes, in the RAM clut_dma reads. The demo's About form shows this figure as VRAM, in KB of 1024 bytes, rounded to a tenth: 1,215 bytes read 1.2 KB.
 - `Menu`: the menu itself, the bus included. The crate has no statics of its own. The ESP32-C3 prints it at its start, before its USB console opens: not seen.
 - The menu's stack: the most a call into the menu takes below the caller, over the demo's keys, with the feature `view`; the most of three runs.
+- An interrupt takes stack on top of the menu's. On the Tang Nano's Cortex-M1 the timer interrupt, SysTick, takes 40 bytes: 32 pushed by the processor, 8 by the handler. The Cortex-M1's figures are without it. The PY32F030's include the same 40 bytes of SysTick, the STM32G0B1's the 76 bytes of its timer TIM15, 32 and 44. The AT32F405 uses no interrupts.
 - The firmware: the whole program in flash, on the ESP32-C3 its image. The Tang Nano has no flash: the code, its constants and the fonts, loaded into the RAM of the soft core. The GoRV32 holds the firmware in its 32 KiB of on-chip RAM, only read; the display memory, the data and the stack in the 32 KiB of fbmem, a block RAM beside it: a store to the on-chip RAM can change a bit of a word stored before it (`gorv32-ram-fault/`). English only.
-- Of the firmware: the crate's code 11.4 to 11.7 KiB on the Cortex-M boards, 13.4 to 13.8 KiB on the GoRV32, 15.2 KiB on the ESP32-C3; the fonts 11.1 KiB for the demo in English and Chinese, 7.4 KiB in English only on the Tang Nano; the forms and their texts at most 2.7 KiB.
+- Of the firmware: the crate's code 11.5 to 11.8 KiB on the Cortex-M boards, 13.4 to 13.8 KiB on the GoRV32, 15.1 KiB on the ESP32-C3; the fonts 11.1 KiB for the demo in English and Chinese, 7.4 KiB in English only on the Tang Nano; the forms and their texts at most 2.6 KiB.
 
 ### An application: arm_can_tool
 
-The menus of arm_can_tool, 34 forms in English and Chinese, on the AT32F405, at `5235a99`: a whole screen 37.7 ms, a focus move 9.3–9.4 ms. RAM: display memory 1,215 bytes, `Menu` 128, the menu's stack 964 over a walk through all its forms, 2,307 bytes in all. Firmware 54,028 bytes: the crate's code 12,266, the fonts 21,403 (99 Chinese characters), the forms and their texts at most 8,157.
+The menus of arm_can_tool, 34 forms in English and Chinese, on the AT32F405, at `4ae51e1`: a whole screen 36.3–36.4 ms, a focus move in the main menu 8.9–9.0 ms. RAM: display memory 1,215 bytes, `Menu` 128, the menu's stack 964 over a walk through all its forms, 2,307 bytes in all. Firmware 54,392 bytes: the crate's code 12,570, the fonts 21,403 (99 Chinese characters), the forms and their texts at most 8,197.
 
 ### A picture: the oscilloscope
 
@@ -211,16 +213,16 @@ On the Sunton, the ESP32-C3 at 160 MHz with its round GC9A01, 240 × 240, RGB444
 
 | Finding | Measured | On the code of |
 |---|---|---|
-| The wire sets the floor. Choose the SPI clock and the pixel format first. | the tables above: the AT32F405 32.7 ms for a wire of 29.9 | `5235a99` |
+| The wire sets the floor. Choose the SPI clock and the pixel format first. | the tables above: the AT32F405 32.4 ms for a wire of 29.9 | `4ae51e1` |
 | RGB444 over RGB565: a quarter fewer bytes. | a whole screen, DMA: the STM32G0 41.9 ms in RGB444, 64.2 in RGB565; the ESP32-C3 30.7 and 35.9 | `fe05110`, `8be5f76` |
 | DMA with two buffers: drawing and sending overlap only with two. | the PY32F030, a whole screen: blocking 156.4 ms, DMA with one buffer 126.4, with two 97.8; the second buffer 360 bytes of RAM | `d417694` |
 | At opt-level `"z"` a HAL's byte loop can make a blocking bus 4 times DMA. | the STM32G0, a whole screen: blocking 178.0 ms, the SPI alone 138.1 for a wire of 21.6; DMA 41.9 | `d417694`, `fe05110` |
 | Optimizing for speed pays on a slow core; on a fast one the wire is the time. | a whole screen, size against speed, and the firmware's growth: the STM32G0 41.9 against 31.2 ms, 11.6 KiB; the PY32F030 97.8 against 69.2 ms, 18.4 KiB; the ESP32-C3 30.7 against 21.6 ms, 24.0 KiB; the AT32F405 32.7 against 31.7 ms, 19.1 KiB | `fe05110`, `d417694`, `8be5f76` |
 | Optimizing for speed: the whole firmware at opt-level 3, not the crate alone: the menu's generic code compiles in the application's crate. | – | – |
-| clut_dma saves the CPU too: within 4 ms of the wire. | the tables above: 2.5 times software on the Cortex-M1, 2.3 times on the GoRV32 | `5235a99`, `65a477e` |
-| clut_dma at 4 and 8 bpp as at 2: within 3 ms of the wire. | the Tang Nano at 2, 4 and 8 bpp: 2.6 to 2.7 times software on the Cortex-M1, 2.1 times on the GoRV32 | `0e84e72`, clut-dma `567cd42` |
-| clut_dma with two tile rows in ping-pong, not a bitmap of the whole screen: the CPU draws the next tile row while clut_dma sends. | the Cortex-M1: two tile rows 29.2 ms, the whole screen 37.1; the GoRV32: 59.7 and 71.5 | `5f048d9`; the GoRV32 clut-dma `ab1ad4e` |
-| On the GoRV32 optimized for speed, software gains a fifth, clut_dma a millisecond: its time is the wire. | a whole screen, size against speed: software 134.5 against 108.9 ms, clut_dma 59.7 against 58.7; the firmware 6.5 and 6.6 KiB more; the menu's stack 732 against 592 bytes, 668 against 528 | `65a477e` |
+| clut_dma saves the CPU too: within 3 ms of the wire. | the tables above: 2.5 times software on the Cortex-M1, 2.3 times on the GoRV32 | `4ae51e1` |
+| clut_dma at 4 and 8 bpp as at 2: within 3 ms of the wire. | the Tang Nano at 2, 4 and 8 bpp: 2.5 to 2.8 times software on the Cortex-M1, 2.1 to 2.3 times on the GoRV32 | `4ae51e1`, clut-dma `331ae31` |
+| clut_dma with two tile rows in ping-pong, not a bitmap of the whole screen: the CPU draws the next tile row while clut_dma sends. | the Cortex-M1: two tile rows 29.2 ms, the whole screen 37.1; the GoRV32: 59.2 and 70.9 | `5f048d9`; the GoRV32 `4ae51e1` |
+| On the GoRV32 optimized for speed, software gains a fifth, clut_dma a millisecond: its time is the wire. | a whole screen, size against speed: software 134.5 against 108.9 ms, clut_dma 59.7 against 58.7; the firmware 6.5 and 6.6 KiB more; the menu's stack 732 against 592 bytes, 668 against 528. Measured with 64 KiB of code RAM; it does not fit in the 32 KiB of the current build. | `65a477e` |
 | In Embassy, the menu in a task of its own. | the STM32G0: a 1 ms task at higher priority within 13 µs of its time; in the same executor as the menu, 42 ms late | `fe05110` |
 
 ## Getting started

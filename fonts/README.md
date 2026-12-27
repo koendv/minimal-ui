@@ -8,6 +8,8 @@ The source fonts are not kept here. minimal-ui-fonts renders them, on the PC at 
 | Material Symbols Outlined 2.978 | the controls, the icons | downloaded once, pinned, cached, as Noto: the variable font | Apache License 2.0, `LICENSE-MaterialSymbols.txt` |
 | `MaterialSymbolsOutlined.codepoints` | icon names and code points | from the same release | Apache License 2.0 |
 
+If the build cannot download the fonts from GitHub, run `sh fonts/download.sh`.
+
 ## Noto Sans CJK SC
 
 The official `NotoSansCJKsc-Regular.otf` of the release Sans2.004 of notofonts/noto-cjk (commit 523d033d6c). Noto Sans CJK has its own Latin, Greek and Cyrillic, drawn to go with the ideographs: one font for English and Chinese, one baseline. The SC face matters: many ideographs differ between the regions, e.g. 骨 直 角 文 置 in SC and JP.

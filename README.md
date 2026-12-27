@@ -1,8 +1,8 @@
 # minimal-ui
 
-_Anti-aliased colour menus in 2.1–2.5 KB of RAM at 2 bpp, written as typed Rust forms (KB = 1024 bytes)._
+_Anti-aliased colour menus in 2.1 to 2.5 KB of RAM at 2 bpp, written as typed Rust forms (KB = 1024 bytes)._
 
-https://github.com/user-attachments/assets/ae15c07f-eb3f-47e3-9349-e38f071a641d
+https://github.com/user-attachments/assets/1ee01054-e872-4254-b458-5caf5f7ac49b
 
 PY32F030, 48 MHz, ST7789, 240 × 280. 2.2 KB of RAM for the menu.
 
@@ -30,7 +30,7 @@ I want to state a goal, for example: "Respond in less than 100 ms, using less th
 
 An agent can only do so if the result can be measured: by the compiler, on the PC and on the board.
 
-A test case is a [PY32F030](https://oshwlab.com/koendv/project_naxnomsv), a Cortex-M0+ with 8 KB of RAM. The menu updates the whole screen in 98 ms, and uses 2231 bytes of RAM.
+A test case is a [PY32F030](https://oshwlab.com/koendv/project_naxnomsv), a Cortex-M0+ with 8 KB of RAM. The menu updates the whole screen in 94 ms, and uses 2215 bytes of RAM.
 
 Anti-aliasing makes text easy to read, in English and Chinese, on inexpensive, readily available colour displays.
 
@@ -42,9 +42,9 @@ Design rules:
 - Favour compile-time checks over run-time work.
 - Use CPU only when there is work to do.
 - Compile for Arm and RISC-V, to avoid hidden assumptions about the processor architecture.
-- Port to a small, slow processor, the PY32F030, to avoid complacency.
+- Port to a small, slow processor, the PY32F030, where wasted RAM or CPU time is easy to see.
 - No floating point.
-- No multiplications or divisions in the inner loops, even if the MCU has the hardware.
+- No multiplications or divisions in the inner loops, even if the processor has the hardware.
 
 ## Architecture
 
@@ -58,7 +58,7 @@ One pair of foreground and background colours is assigned to each 8 × 8 pixel t
 
 To save RAM, each tile stores a 4-bit index into a colour look-up table of 16 foreground/background pairs. This way, colour is added to the monochrome bitmap, for a total of 1.0625 bits per pixel. The colour look-up table is stored in flash. [u8g2 was patched](https://github.com/olikraus/u8g2/issues/2805) to use this 1 bpp colour scheme.
 
-A yellow and blue OLED demonstrates how even a very limited colour capability can improve a user interface. In minimal-ui, colour is functional. Colour makes the selected menu item stand out, or draws attention to the field being edited. If something is in colour, it requires your attention.
+A yellow and blue OLED demonstrates how even a very limited colour capability can improve a user interface. In minimal-ui, colour is functional. Colour makes the selected menu item stand out, or draws attention to the field being edited. Anything in colour requires attention.
 
 ### Anti-aliasing
 
@@ -81,7 +81,7 @@ For Chinese, 24-pixel characters with anti-aliasing seem to be a good compromise
 
 ### Pictures
 
-Now consider drawing a picture, for example an oscilloscope trace. The four levels of ink used for anti-aliased characters can also be used to draw anti-aliased lines and circles. [Xiaolin Wu's anti-aliasing technique](https://experts.mcmaster.ca/scholarly-works/1909029), [line drawing algorithm](https://github.com/jagregory/abrash-black-book/blob/master/src/chapter-42.md).
+Now consider drawing a picture, for example an oscilloscope trace. The four levels of ink used for anti-aliased characters can also be used to draw anti-aliased lines and circles. Xiaolin Wu's paper [An Efficient Antialiasing Technique](https://experts.mcmaster.ca/scholarly-works/1909029) describes both. Michael Abrash [explains the line algorithm](https://github.com/jagregory/abrash-black-book/blob/master/src/chapter-42.md), with code.
 
 ![Oscilloscope at 2 bpp](docs/oscilloscope-2bpp.png)
 
@@ -89,7 +89,7 @@ The limitations of colour per tile can be seen in the falling stars demo, drawn 
 
 ![Falling stars at 1 bpp with a tile map](docs/falling-stars.gif)
 
-The [falling stars demo](https://github.com/koendv/clut-dma/blob/main/fpga/tang_nano_20k_arm/README.md#falling-stars-demo), 24 stars of 16 × 16 pixels, with colour per 8 × 8 tile. Animation from the simulation of the demo.
+The [falling stars demo](https://github.com/koendv/clut-dma/blob/main/fpga/tang_nano_20k_arm/README.md#falling-stars-demo) draws 24 stars of 16 × 16 pixels, with colour per 8 × 8 tile. The animation comes from a simulation of the demo.
 
 Graphs in colour need colour per pixel. A frugal choice is **4 bpp**, giving 16 colours for the whole screen.
 
@@ -127,9 +127,9 @@ The temperature changes in steps of 5 °C, and stops at 100 °C and 450 °C.
 
 The menu receives events:
 
-- next, previous, select: navigate and select fields;
-- up, down: change values;
-- back: go back one form;
+- next, previous, select: navigate and select fields.
+- up, down: change values.
+- back: go back one form.
 - home: go to the initial form.
 
 Input from pushbuttons, a rotary encoder or a touch panel is translated into menu events.
@@ -183,7 +183,7 @@ For many users, 100 ms feels instantaneous. Below 100 ms, diminishing returns ap
 
 ## Measurements
 
-Coding without measuring is like throwing a stone in a dark room. Measure code size, RAM usage and execution time. Measure the maximum stack depth at least once: have an agent fill the free RAM with a known pattern, walk through all the menus, and see how much of the pattern is left.
+Measurements guide optimization. Measure code size, RAM usage and execution time. Measure the maximum stack depth at least once: have an agent fill the free RAM with a known pattern, walk through all the menus, and see how much of the pattern is left.
 
 The right amount of optimization depends on the cost of development and the number of devices to be produced. Development is paid for once, components are paid for in every device.
 
@@ -201,12 +201,12 @@ The demo has four forms in English and four in Chinese, with anti-aliased text. 
 | Tile map | 15 bytes |
 | DMA transmit buffers | 720 bytes |
 | Menu state | 128 bytes |
-| Menu stack | 888 bytes |
-| **Total** | **2231 bytes** |
+| Menu stack | 872 bytes |
+| **Total** | **2215 bytes** |
 
-The entire firmware takes 35896 bytes of flash, including the fonts.
+The entire firmware takes 35916 bytes of flash, including the fonts.
 
-Updating the whole screen takes 98 ms. Moving focus takes at most 28.6 ms. The firmware is optimized for size.
+Updating the whole screen takes 94 ms. Moving focus takes 25 to 32 ms. The firmware is optimized for size.
 
 The menu uses less than a third of the available RAM.
 
@@ -214,12 +214,12 @@ The same demo on four boards:
 
 | Board | Whole screen update | Focus move |
 |---|---|---|
-| STM32G0B1, Cortex-M0+ 64 MHz, SPI 32 MHz, 240 × 240 | 41.7 ms | 14.0 ms |
-| PY32F030, Cortex-M0+ 48 MHz, SPI 24 MHz, 240 × 280 | 98.0 ms | 28.6 ms |
-| AT32F405, Cortex-M4F 216 MHz, SPI 27 MHz, 240 × 280 | 32.7 ms | 8.0 ms |
-| ESP32-C3, RISC-V 160 MHz, SPI 40 MHz, 240 × 240 | 28.3 ms | 9.7 ms |
+| STM32G0B1, Cortex-M0+ 64 MHz, SPI 32 MHz, 240 × 240 | 40.3 ms | 12.9 ms |
+| PY32F030, Cortex-M0+ 48 MHz, SPI 24 MHz, 240 × 280 | 93.8 ms | 26.3 ms |
+| AT32F405, Cortex-M4F 216 MHz, SPI 27 MHz, 240 × 280 | 32.4 ms | 7.7 ms |
+| ESP32-C3, RISC-V 160 MHz, SPI 40 MHz, 240 × 240 | 27.9 ms | 9.0 ms |
 
-RGB444, SPI with DMA, firmware optimized for size. The slowest of three runs. [Results and revisions](OVERVIEW.md#measured), [measurement method](docs/measuring.md).
+Measured in RGB444, using SPI with DMA, with firmware optimized for size. The times are the slowest of three runs. Focus moves are measured in the main menu. [Results and revisions](OVERVIEW.md#measured), [measurement method](docs/measuring.md).
 
 ### arm_can_tool
 
@@ -232,12 +232,12 @@ The menus of a [debugger](https://github.com/koendv/arm_can_tool), converted fro
 | Display | 128 × 128, monochrome | 240 × 280, colour |
 | Font | 16 pixels | 24 pixels, anti-aliased |
 | RAM for the menu | 3.2 KB | 2.3 KB |
-| Flash, menu without fonts | 24 KB | 21 KB |
+| Flash, menu without fonts | 24 KB | 20 KB |
 | Flash, fonts | 8 KB | 21 KB |
 
 - AT32F405 at 216 MHz, ST7789, RGB444, SPI at 27 MHz with DMA.
-- Worst-case screen update: 39 ms.
-- Whole firmware: 54028 bytes of flash, 3.7 KB of RAM.
+- Worst-case screen update: 38 ms.
+- Whole firmware: 54392 bytes of flash, 3.5 KB of RAM.
 - A Chinese character takes on average 143 bytes of flash.
 
 [Detailed measurements](docs/arm-can-tool-stats.md), [comparison with u8g2](docs/u8g2-comparison.md).
@@ -246,31 +246,31 @@ The menus of a [debugger](https://github.com/koendv/arm_can_tool), converted fro
 
 [clut-dma](https://github.com/koendv/clut-dma) (colour look-up table, direct memory access) is a hardware peripheral for Arm and RISC-V. clut-dma reads a bitmap from memory, looks up the RGB colours in a table and sends the RGB data over SPI to the display. The colour expansion needs no RGB transmit buffers. The hardware addition is small: about 7000 gate equivalents, no multipliers, no block RAM.
 
-With clut-dma, a whole-screen update is 2.1 to 2.7 times faster than in software, and within 4 ms of the minimum set by the SPI clock:
+With clut-dma, a whole-screen update is 2.1 to 2.8 times faster than in software, and within 3 ms of the minimum set by the SPI clock:
 
 | Processor | SPI | Depth | Software | clut-dma | SPI minimum |
 |---|---:|---:|---:|---:|---:|
-| Cortex-M1, 54 MHz | 27 MHz | 2 bpp | 72.1 ms | 29.2 ms | 25.6 ms |
-| | | 4 bpp | 72.5 ms | 28.3 ms | 25.6 ms |
-| | | 8 bpp | 72.0 ms | 26.7 ms | 25.6 ms |
-| GoRV32, 24 MHz | 12 MHz | 2 bpp | 134.5 ms | 59.7 ms | 57.6 ms |
-| | | 4 bpp | 124.9 ms | 59.3 ms | 57.6 ms |
-| | | 8 bpp | 125.7 ms | 59.1 ms | 57.6 ms |
+| Cortex-M1, 54 MHz | 27 MHz | 2 bpp | 71.4 ms | 28.3 ms | 25.6 ms |
+| | | 4 bpp | 71.6 ms | 28.3 ms | 25.6 ms |
+| | | 8 bpp | 73.8 ms | 26.6 ms | 25.6 ms |
+| GoRV32, 24 MHz | 12 MHz | 2 bpp | 134.6 ms | 59.2 ms | 57.6 ms |
+| | | 4 bpp | 122.5 ms | 59.3 ms | 57.6 ms |
+| | | 8 bpp | 124.9 ms | 59.1 ms | 57.6 ms |
 
 Measured on a Tang Nano 20K FPGA, with the same menu on a 240 × 240 display in RGB444. At 2 bpp, both use a bitmap of two tile rows. At 4 and 8 bpp, software uses one strip of eight pixel rows, and clut-dma two strips in ping-pong. [Detailed measurements](OVERVIEW.md#the-tang-nano-20k-at-2-4-and-8-bpp).
 
 Two ways to use clut-dma:
 
 - **The fastest display update:** two small buffers. The CPU draws one strip while clut-dma sends the other. These are the times in the table.
-- **The least CPU time:** a bitmap of the whole screen, 14.5 KB at 2 bpp. clut-dma can send it unattended, and signals the end with an interrupt. The [speed gauge demo](https://github.com/koendv/clut-dma/blob/main/fpga/tang_nano_20k_arm/README.md#speed-gauge-demo) of clut-dma works this way: 30 to 32 frames per second, with the CPU 3.4 to 8.6 % busy. In minimal-ui, `menu.update()` waits until the screen has been sent.
+- **The least CPU time:** a bitmap of the whole screen, 14.5 KB at 2 bpp. clut-dma can send the bitmap unattended, and signals the end with an interrupt. The [speed gauge demo](https://github.com/koendv/clut-dma/blob/main/fpga/tang_nano_20k_arm/README.md#speed-gauge-demo) of clut-dma works this way: 30 to 32 frames per second, with the CPU 3.4 to 8.6 % busy. In minimal-ui, `menu.update()` waits until the screen has been sent.
 
 Colour expansion is simple enough to implement in hardware: fetch data from memory and rearrange bits. There is no alpha blending, because the colours are calculated before compilation.
 
-Hardware or software colour expansion is a compile-time setting. Both send the same bytes to the display. This was checked over a walk of 43 keys through the menu, with a logic analyzer on the SPI, and in [simulation](docs/measuring.md#clut_dmas-rtl).
+Hardware or software colour expansion is a compile-time setting. Both send the same bytes to the display. The output was checked over a walk of 43 keys through the menu, with a logic analyzer on the SPI, and in [simulation](docs/measuring.md#clut_dmas-rtl).
 
 ## Designing a user interface with an AI agent
 
-The designer specifies the intent: what the device should do, and the goal the menu has to meet. The agent turns that intent into a user interface. The menu system was written by an AI agent, for an AI agent.
+The designer specifies the intent: what the device should do, and the goal the menu has to meet. The agent turns that intent into a user interface. The menu system was written by an AI agent, and is designed for menus written by AI agents.
 
 ### What the agent reads
 
@@ -299,17 +299,17 @@ Every step gives the agent feedback, the quickest first.
 const _: () = assert!(minimal_ui::check(&UI, &SCREEN));
 ```
 
-**The [preview on the PC](#preview)** shows the screens as text: Braille dots for black and white, a PNM bitmap for colour. An agent works with text input and text output.
+**The [preview on the PC](#preview)** shows the screens as text: Braille dots for black and white, a PNM image file for colour. An agent works with text input and text output.
 
 **The board** shows what really happens:
 
-- a serial console, or RTT, to send keys and read results;
-- a CMSIS-DAP probe, to load firmware and inspect memory;
-- if timing is a concern, a logic analyzer, to see what the display receives, and when.
+- A serial console, or RTT (Real-Time Transfer, through the debug probe), to send keys and read results.
+- A CMSIS-DAP probe, to load firmware and inspect memory.
+- If timing is a concern, a logic analyzer, to see what the display receives, and when.
 
 ### Tools
 
-Write the tools in separate sessions. Debugging a tool fills the session with details that have nothing to do with the problem at hand. A finished tool is a single command, with a short, readable output.
+An agent can write tools to automate tests and measurements on the board. Write the tools in separate sessions. Debugging a tool fills the session with details that have nothing to do with the problem at hand. A finished tool is a single command, with a short, readable output.
 
 Examples: [board_bench.py](tools/board_bench.py), [fpga_wire.py](tools/fpga_wire.py).
 
@@ -357,7 +357,7 @@ Refine the prompt until intent is clear.
 Do any questions remain?
 ```
 
-Data is better than inference.
+If information is missing, an agent fills the gaps with assumptions. Ask whether more data is needed.
 
 **Prompt:**
 
@@ -365,10 +365,12 @@ Data is better than inference.
 Do you need more data?
 ```
 
+When all questions have been answered, start code generation.
+
 **Prompt:**
 
 ```
-proceed.
+Proceed.
 ```
 
 ## Getting started
@@ -388,11 +390,11 @@ minimal-ui = { git = "https://github.com/koendv/minimal-ui", features = ["sim"] 
 minimal-ui-fonts = { git = "https://github.com/koendv/minimal-ui" }
 ```
 
-The application needs a build step to convert the fonts. The build step keeps all printable ASCII characters, the characters used by the forms and any extra run-time characters declared by the application. The first build downloads the fonts to `~/.cache/minimal-ui`.
+The application needs a build step to convert the fonts. The build step keeps all printable ASCII characters, the characters used by the forms and any extra run-time characters declared by the application. The first build downloads the fonts to `~/.cache/minimal-ui`. If the build cannot download the fonts from GitHub, run `sh fonts/download.sh`.
 
 ## Preview
 
-The same menu can be run on the PC and on the microcontroller. The PC preview models the display controller, so it shows the pixels the display receives. An agent can design and check a menu before the hardware is available.
+The same menu can be run on the PC and on the microcontroller. The PC preview models the display controller, so the preview shows the pixels the display receives. An agent can design and check a menu before the hardware is available.
 
 Run the demo on the PC:
 
@@ -421,7 +423,7 @@ On a device in the field, the serial console can be used for remote support over
 
 Commercial use of the code is allowed without attribution. The fonts in the firmware keep their own licences.
 
-- [MIT No Attribution](LICENSE) (MIT-0) for the project’s own code and documentation.
+- [MIT No Attribution](LICENSE) (MIT-0) for the project's own code and documentation.
 - Apache License 2.0 (Apache-2.0) for the Material Symbols Outlined font.
 - SIL Open Font License 1.1 (OFL-1.1) for the Noto Sans CJK SC font.
 
