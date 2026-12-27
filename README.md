@@ -1,214 +1,433 @@
 # minimal-ui
 
-_Anti-aliased colour menus in 2.1–2.6 KiB of RAM, written as typed Rust forms._
+_Anti-aliased colour menus in 2.1–2.5 KB of RAM at 2 bpp, written as typed Rust forms (KB = 1024 bytes)._
 
 https://github.com/user-attachments/assets/ae15c07f-eb3f-47e3-9349-e38f071a641d
 
-PY32F030, 48 MHz, ST7789, 240 × 280. 2.2 KiB RAM used.
+PY32F030, 48 MHz, ST7789, 240 × 280. 2.2 KB of RAM for the menu.
 
-minimal-ui is a no_std Rust library for anti-aliased menus on small processors and small SPI displays with an ST7789, ILI9341 or GC9A01 controller. The crate depends only on embedded-hal 1.0.
+minimal-ui is a `no_std` Rust library for anti-aliased menus on small processors and small SPI displays with an ST7789, ILI9341 or GC9A01 controller.
 
-The demo shown in the video:
+[An agent writes the menu](#designing-a-user-interface-with-an-ai-agent), the compiler checks the layout, and measurements on the board show whether the menu meets the goal. The designer can focus on the application itself.
 
-- PY32F030, 64 KiB flash, 8 KiB RAM.
-- 4 forms in English, 4 forms in Chinese.
-- RAM: 1215 bytes display memory (VRAM on the _About_ form), 176 bytes menu, 904 bytes stack, 2295 bytes total.
-- Flash: 27086 bytes for the menu, 36408 bytes total.
+The menu library is frugal but sufficient. Fields are buttons, checkboxes, radio buttons, options, numbers, bars, lists and pictures. Input is from pushbuttons, a rotary encoder or touch.
 
-| Board | Whole screen refresh | Focus move |
-|---|---|---|
-| STM32G0B1, Cortex-M0+ 64 MHz, SPI 32 MHz, 240 × 240 | 42.7 ms | 14.2 ms |
-| PY32F030, Cortex-M0+ 48 MHz, SPI 24 MHz, 240 × 280 | 98.5 ms | 28.6 ms |
-| AT32F405, Cortex-M4F 216 MHz, SPI 27 MHz, 240 × 280 | 32.7 ms | 8.0 ms |
-| ESP32-C3, RISC-V 160 MHz, SPI 40 MHz, 240 × 240 | 28.6 ms | 9.5 ms |
+Try the demo menu on the PC, without hardware:
 
-The demo menu, RGB444, SPI with DMA, optimized for size. The slowest of three runs. [Results](OVERVIEW.md#measured), [method](docs/measuring.md).
+```sh
+git clone https://github.com/koendv/minimal-ui
+cd minimal-ui/minimal-ui-demo
+cargo run --example preview -- n s v
+```
+
+[Getting started](#getting-started), [preview on the PC](#preview).
+
+## Motivation
+
+The goal was a menu system where an agent can write a better menu than I can.
+
+I want to state a goal, for example: "Respond in less than 100 ms, using less than 4 KB of RAM." The agent has to achieve the goal, or tell me where the menu fails to meet the goal.
+
+An agent can only do so if the result can be measured: by the compiler, on the PC and on the board.
+
+A test case is a [PY32F030](https://oshwlab.com/koendv/project_naxnomsv), a Cortex-M0+ with 8 KB of RAM. The menu updates the whole screen in 98 ms, and uses 2231 bytes of RAM.
+
+Anti-aliasing makes text easy to read, in English and Chinese, on inexpensive, readily available colour displays.
+
+minimal-ui builds on ideas from [u8g2](https://github.com/olikraus/u8g2) and MUI, the menu system of u8g2: draw in small strips, and describe the menu as constant data in flash. In parallel, I had been working on hardware acceleration for SPI displays: [clut-dma](https://github.com/koendv/clut-dma). minimal-ui is also a test platform to measure the benefits of hardware colour expansion.
+
+Design rules:
+
+- Favour flash over RAM.
+- Favour compile-time checks over run-time work.
+- Use CPU only when there is work to do.
+- Compile for Arm and RISC-V, to avoid hidden assumptions about the processor architecture.
+- Port to a small, slow processor, the PY32F030, to avoid complacency.
+- No floating point.
+- No multiplications or divisions in the inner loops, even if the MCU has the hardware.
 
 ## Architecture
 
-A frame buffer stores an RGB colour for every pixel.
-A frame buffer for 240 × 280 pixels in RGB565 takes 134400 bytes of RAM.
-minimal-ui stores three smaller things instead:
+A conventional frame buffer for a 240 × 280 display in RGB565 takes 134400 bytes of RAM. On a well-designed system, there is enough RAM and CPU to do the job, but not so much that the designer can afford to be wasteful. So the RAM used by the display is worth optimizing.
 
-- **2 bits per pixel bitmap**: each pixel is 0..3: no ink, ⅓ ink, ⅔ ink, ink
-- **8×8 tile map**: each 8×8 tile has a 4-bit _role_: status, title, content, focus, edit, button, ...
-- **colour look-up table**: 16 roles, each role has 4 RGB colours: background, ⅓ foreground + ⅔ background, ⅔ foreground + ⅓ background, foreground
+A simple solution is a 1 bit per pixel (bpp) bitmap. When expanding a black-and-white bitmap to RGB565, the data sent to the display is 16 times larger than the bitmap in RAM. 16:1 is excellent compression, but the colour of the display is not used.
 
-The bitmap and the tile map hold from one row of tiles, for the least RAM, up to the whole screen. With a buffer of one tile row, the menu draws the screen one tile row (eight pixel rows) at a time, from the forms in flash. For a screen 240 pixels wide, one tile row takes 480 bytes of bitmap and 15 bytes of tile map. The DMA bus adds two buffers of one pixel row each: 720 bytes in RGB444. The colour look-up table is in flash.
+Look at a user interface on a computer screen. There are rectangular areas with the same foreground and background colours. For a user interface, the colour resolution can be lower than the pixel resolution.
 
-A pixel says only how much ink the pixel has, and the tile says which colour the ink is.
-A menu is mostly text. Four levels of ink are enough for anti-aliasing text. The font provides the anti-aliasing information.
+One pair of foreground and background colours is assigned to each 8 × 8 pixel tile. A tile size of 8 × 8 works well for characters of 16 and 24 pixels.
 
-Expansion: `pixel value + tile's role + colour look-up table → RGB → SPI`
+To save RAM, each tile stores a 4-bit index into a colour look-up table of 16 foreground/background pairs. This way, colour is added to the monochrome bitmap, for a total of 1.0625 bits per pixel. The colour look-up table is stored in flash. [u8g2 was patched](https://github.com/olikraus/u8g2/issues/2805) to use this 1 bpp colour scheme.
 
-A utility `tools/minimal-ui-theme` calculates the colour look-up table once, before the build. There are no run-time colour calculations. The same utility can be used to make custom colour themes.
+A yellow and blue OLED demonstrates how even a very limited colour capability can improve a user interface. In minimal-ui, colour is functional. Colour makes the selected menu item stand out, or draws attention to the field being edited. If something is in colour, it requires your attention.
 
-Moving focus changes the colour roles of two fields. The pixels of the text stay the same. The menu redraws and sends only a single span of tile rows, from the old focus to the new focus.
+### Anti-aliasing
 
-Applications define menus as typed Rust constants, checked at compile time.
+Characters at **1 bpp** have a staircase effect on sloping lines. Anti-aliasing uses intermediate colours to smooth the edges.
 
-## Budget
+By default, minimal-ui uses **2 bpp**, giving four levels of ink: 0, ⅓, ⅔ and 1. If the foreground and background colours are known, the intermediate colours can be calculated before compilation.
 
-[arm_can_tool](https://github.com/koendv/arm_can_tool), the menu of a debugger, on an AT32F405:
+Each 8 × 8 tile retains its 4-bit colour index. Including the tile map, the image takes 2.0625 bits per pixel. The pixel value selects one of four RGB colours:
 
-- 34 forms: 17 per language, in English and Chinese
-- Font: Noto Sans CJK SC, 24 px. The flash contains only the characters used: 5.2 KiB for 95 ASCII characters, 13.8 KiB for 99 Chinese characters, 143 bytes per Chinese character.
-- 53 KiB flash, RAM: 2.3 KiB for the menu, 3.8 KiB for the whole firmware.
-- Screen update worst case 38.3 ms.
+- background
+- ⅔ background + ⅓ foreground
+- ⅓ background + ⅔ foreground
+- foreground
 
-[Detailed data](docs/arm-can-tool-stats.md)
+The colour look-up table becomes an array of 64 RGB colours, four colours for each of the 16 tile colour indices. The blends are calculated in linear light. The table is stored in flash. No run-time colour calculations are needed. The utility `tools/minimal-ui-theme` calculates the colour tables and can be used to make custom themes.
 
-## Code
+Horizontal and vertical strokes aligned with the pixel grid need no anti-aliasing. Sloping strokes benefit most from anti-aliasing. Chinese characters with horizontal and vertical strokes are easier to render at low resolutions than characters with slightly slanted strokes. This was one of the reasons for choosing Noto Sans CJK.
 
-Code to pass pushbuttons or touches to the menu:
+For Chinese, 24-pixel characters with anti-aliasing seem to be a good compromise between legibility and screen space. The same may hold for other scripts with complex character shapes.
+
+### Pictures
+
+Now consider drawing a picture, for example an oscilloscope trace. The four levels of ink used for anti-aliased characters can also be used to draw anti-aliased lines and circles. [Xiaolin Wu's anti-aliasing technique](https://experts.mcmaster.ca/scholarly-works/1909029), [line drawing algorithm](https://github.com/jagregory/abrash-black-book/blob/master/src/chapter-42.md).
+
+![Oscilloscope at 2 bpp](docs/oscilloscope-2bpp.png)
+
+The limitations of colour per tile can be seen in the falling stars demo, drawn with Adafruit GFX. Where two stars of different colours share a tile, both stars have the same colour within that tile.
+
+![Falling stars at 1 bpp with a tile map](docs/falling-stars.gif)
+
+The [falling stars demo](https://github.com/koendv/clut-dma/blob/main/fpga/tang_nano_20k_arm/README.md#falling-stars-demo), 24 stars of 16 × 16 pixels, with colour per 8 × 8 tile. Animation from the simulation of the demo.
+
+Graphs in colour need colour per pixel. A frugal choice is **4 bpp**, giving 16 colours for the whole screen.
+
+Four colours are needed for anti-aliased text and four for anti-aliased text with focus. In minimal-ui, the menu uses the 16 entries of the colour look-up table. Pictures at 4 bpp can use the text and focus colours, sufficient for a simple graph, for example a dual-channel oscilloscope. Pictures at 2 bpp use the text colour.
+
+For more intricate drawings, **8 bpp** is available, giving up to 256 colours. Colour gradients become possible, for example in a spectrum waterfall. Pictures converted beforehand to indexed colour can also be displayed.
+
+At 8 bpp, each pixel takes one byte of RAM. The application can define colours for pictures in the theme. The colour look-up table can be stored in flash and needs only as many entries as there are colours in use.
+
+![Oscilloscope at 8 bpp](docs/oscilloscope.gif)
+
+### The menu
+
+In minimal-ui, the description of a menu is a Rust constant of type `Ui`. The forms are stored in flash and can be checked at compile time.
+
+The values shown by the menu are variables in the application. Each field identifies a variable by a typed identifier.
+
+Consider changing the temperature of a soldering iron. The form and the temperature field are constants. The application stores the set temperature in a variable. Changing the set temperature changes the variable.
 
 ```rust
-loop {
-    let key = buttons.next_key();
-    menu.update(key, &mut state)?;
+Form {
+    id: Page::Iron,
+    items: &[
+        Item::Label { x: 8, y: 48, text: "SOLDERING IRON" },
+        Item::Label { x: 8, y: 80, text: "Heater" },
+        Item::Check { x: 200, y: 80, id: Flag::Heater, text: "" },
+        Item::Label { x: 8, y: 112, text: "Set (°C)" },
+        Item::Number { x: 184, y: 112, id: Num::Temperature, min: 100, max: 450, step: 5, wrap: false, format: Format::Decimal },
+        Item::Button { x: 48, y: 272, text: "Back", action: Action::Back, width: Width::Full },
+    ],
 }
 ```
 
-A menu form, as written by an AI agent:
+The temperature changes in steps of 5 °C, and stops at 100 °C and 450 °C.
+
+The menu receives events:
+
+- next, previous, select: navigate and select fields;
+- up, down: change values;
+- back: go back one form;
+- home: go to the initial form.
+
+Input from pushbuttons, a rotary encoder or a touch panel is translated into menu events.
 
 ```rust
-Form { id: Page::Lamp, items: &[
-    Item::Label { x: 8, y: 48, text: "LAMP" },
-    Item::Label { x: 8, y: 80, text: "On" },
-    Item::Check { x: 200, y: 80, id: Flag::On, text: "" },
-    Item::Button { x: 8, y: 272, text: "Back", action: Action::Back, width: Width::Full },
-]}
+loop {
+    let event = buttons.next_event();
+    menu.update(event, &mut state)?;
+}
 ```
 
-There is no task, no executor and no allocation. Input is a small set of events: next, previous, select, up, down, back and home from keys; tap and drag from a touch screen. The touch input is tested with the CST816T and CST816D touch controllers.
+There is no periodic timer tick. The menu consumes no CPU time between calls. The crate needs no task, no executor and no heap allocation.
 
-## Getting started
+The menu state is small: the current form, the field with focus, the edit state and a small stack of previously visited forms.
 
-Goal: The agent designs the user interface. The developer does not need to know the details of the crate.
+### Drawing and updating the display
 
-The crate is not on crates.io. Add the crate to the application's Cargo.toml by git:
+If the application can wait until `menu.update()` has updated the display, a frame buffer of the whole screen is unnecessary. The menu draws and sends the screen in small strips. Once the update has finished, the contents of the buffers are of no further use.
 
-```toml
-[dependencies]
-minimal-ui = { git = "https://github.com/koendv/minimal-ui" }
+With one bitmap buffer, the CPU draws a strip and waits until the strip has been sent to the display before drawing the next strip in the same buffer.
 
-[build-dependencies]
-minimal-ui-fonts = { git = "https://github.com/koendv/minimal-ui" }
+With clut-dma hardware and two bitmap buffers, the CPU can draw one strip while the hardware expands the colours and sends the other strip to the display. Drawing and sending overlap.
+
+With software colour expansion, the transmit buffers hold RGB pixels. In RGB444, one pixel row of 240 pixels takes 360 bytes. With two transmit buffers of 360 bytes each, DMA can send one pixel row while the CPU expands the colours of the next row.
+
+At 2 bpp, a strip is one or more tile rows. The bitmap can hold one tile row at a time, as in u8g2. For a display 240 pixels wide:
+
+- Bitmap of eight pixel rows: 480 bytes.
+- Tile map: 15 bytes.
+- Two DMA transmit buffers of one pixel row each, in RGB444: 720 bytes.
+
+Total display memory: 1215 bytes. The application supplies the buffers. The buffers can live on the stack and remain allocated for the lifetime of the menu.
+
+At 4 and 8 bpp, the screen is drawn in strips of pixel rows. The number of rows per strip is chosen at compile time.
+
+### Partial screen updates
+
+The easiest way to improve display response time is to update only what has changed.
+
+When minimal-ui processes an event, for example when the user touches the screen, the menu records the highest and lowest pixel row affected by the event. The display update is a single rectangular block of pixel rows, across the width of the display.
+
+A more sophisticated solution, sending only the rows and columns that changed, was implemented and measured. The improvement in response time did not justify the added complexity, so the change was reverted.
+
+The user interface is for humans. The rule of thumb used during development:
+
+- Under 50 ms: optimize for code size.
+- Over 100 ms: optimize for speed.
+- Between 50 and 100 ms: use engineering judgment.
+
+For many users, 100 ms feels instantaneous. Below 100 ms, diminishing returns apply.
+
+## Measurements
+
+Coding without measuring is like throwing a stone in a dark room. Measure code size, RAM usage and execution time. Measure the maximum stack depth at least once: have an agent fill the free RAM with a known pattern, walk through all the menus, and see how much of the pattern is left.
+
+The right amount of optimization depends on the cost of development and the number of devices to be produced. Development is paid for once, components are paid for in every device.
+
+### The PY32F030
+
+A Cortex-M0+ at 48 MHz, with 64 KB flash and 8 KB RAM.
+
+![The demo menu](docs/py32f030_menu.gif)
+
+The demo has four forms in English and four in Chinese, with anti-aliased text. The display is an ST7789, 240 × 280 pixels, in RGB444, driven by SPI at 24 MHz with DMA.
+
+| | RAM |
+|---|---:|
+| Bitmap | 480 bytes |
+| Tile map | 15 bytes |
+| DMA transmit buffers | 720 bytes |
+| Menu state | 128 bytes |
+| Menu stack | 888 bytes |
+| **Total** | **2231 bytes** |
+
+The entire firmware takes 35896 bytes of flash, including the fonts.
+
+Updating the whole screen takes 98 ms. Moving focus takes at most 28.6 ms. The firmware is optimized for size.
+
+The menu uses less than a third of the available RAM.
+
+The same demo on four boards:
+
+| Board | Whole screen update | Focus move |
+|---|---|---|
+| STM32G0B1, Cortex-M0+ 64 MHz, SPI 32 MHz, 240 × 240 | 41.7 ms | 14.0 ms |
+| PY32F030, Cortex-M0+ 48 MHz, SPI 24 MHz, 240 × 280 | 98.0 ms | 28.6 ms |
+| AT32F405, Cortex-M4F 216 MHz, SPI 27 MHz, 240 × 280 | 32.7 ms | 8.0 ms |
+| ESP32-C3, RISC-V 160 MHz, SPI 40 MHz, 240 × 240 | 28.3 ms | 9.7 ms |
+
+RGB444, SPI with DMA, firmware optimized for size. The slowest of three runs. [Results and revisions](OVERVIEW.md#measured), [measurement method](docs/measuring.md).
+
+### arm_can_tool
+
+![arm_can_tool menu](docs/arm-can-tool-menu.gif)
+
+The menus of a [debugger](https://github.com/koendv/arm_can_tool), converted from hand-written C with u8g2 and MUI to agent-generated Rust with minimal-ui. 34 forms, 17 in English and 17 in Chinese.
+
+| | u8g2 + MUI | minimal-ui |
+|---|---|---|
+| Display | 128 × 128, monochrome | 240 × 280, colour |
+| Font | 16 pixels | 24 pixels, anti-aliased |
+| RAM for the menu | 3.2 KB | 2.3 KB |
+| Flash, menu without fonts | 24 KB | 21 KB |
+| Flash, fonts | 8 KB | 21 KB |
+
+- AT32F405 at 216 MHz, ST7789, RGB444, SPI at 27 MHz with DMA.
+- Worst-case screen update: 39 ms.
+- Whole firmware: 54028 bytes of flash, 3.7 KB of RAM.
+- A Chinese character takes on average 143 bytes of flash.
+
+[Detailed measurements](docs/arm-can-tool-stats.md), [comparison with u8g2](docs/u8g2-comparison.md).
+
+### Hardware acceleration
+
+[clut-dma](https://github.com/koendv/clut-dma) (colour look-up table, direct memory access) is a hardware peripheral for Arm and RISC-V. clut-dma reads a bitmap from memory, looks up the RGB colours in a table and sends the RGB data over SPI to the display. The colour expansion needs no RGB transmit buffers. The hardware addition is small: about 7000 gate equivalents, no multipliers, no block RAM.
+
+With clut-dma, a whole-screen update is 2.1 to 2.7 times faster than in software, and within 4 ms of the minimum set by the SPI clock:
+
+| Processor | SPI | Depth | Software | clut-dma | SPI minimum |
+|---|---:|---:|---:|---:|---:|
+| Cortex-M1, 54 MHz | 27 MHz | 2 bpp | 72.1 ms | 29.2 ms | 25.6 ms |
+| | | 4 bpp | 72.5 ms | 28.3 ms | 25.6 ms |
+| | | 8 bpp | 72.0 ms | 26.7 ms | 25.6 ms |
+| GoRV32, 24 MHz | 12 MHz | 2 bpp | 134.5 ms | 59.7 ms | 57.6 ms |
+| | | 4 bpp | 124.9 ms | 59.3 ms | 57.6 ms |
+| | | 8 bpp | 125.7 ms | 59.1 ms | 57.6 ms |
+
+Measured on a Tang Nano 20K FPGA, with the same menu on a 240 × 240 display in RGB444. At 2 bpp, both use a bitmap of two tile rows. At 4 and 8 bpp, software uses one strip of eight pixel rows, and clut-dma two strips in ping-pong. [Detailed measurements](OVERVIEW.md#the-tang-nano-20k-at-2-4-and-8-bpp).
+
+Two ways to use clut-dma:
+
+- **The fastest display update:** two small buffers. The CPU draws one strip while clut-dma sends the other. These are the times in the table.
+- **The least CPU time:** a bitmap of the whole screen, 14.5 KB at 2 bpp. clut-dma can send it unattended, and signals the end with an interrupt. The [speed gauge demo](https://github.com/koendv/clut-dma/blob/main/fpga/tang_nano_20k_arm/README.md#speed-gauge-demo) of clut-dma works this way: 30 to 32 frames per second, with the CPU 3.4 to 8.6 % busy. In minimal-ui, `menu.update()` waits until the screen has been sent.
+
+Colour expansion is simple enough to implement in hardware: fetch data from memory and rearrange bits. There is no alpha blending, because the colours are calculated before compilation.
+
+Hardware or software colour expansion is a compile-time setting. Both send the same bytes to the display. This was checked over a walk of 43 keys through the menu, with a logic analyzer on the SPI, and in [simulation](docs/measuring.md#clut_dmas-rtl).
+
+## Designing a user interface with an AI agent
+
+The designer specifies the intent: what the device should do, and the goal the menu has to meet. The agent turns that intent into a user interface. The menu system was written by an AI agent, for an AI agent.
+
+### What the agent reads
+
+- [AGENTS.md](AGENTS.md): the repository, the commands and the rules.
+- [SKILL.md](SKILL.md): a step-by-step recipe for agents.
+- [STYLE.md](STYLE.md): the rules for designing a menu.
+- [template/](template/): a starting point.
+
+For the user, a consistent style makes the menu predictable. For the designer, a style guide allows giving general rules instead of adjusting individual forms and fields.
+
+This README does not contain a list of API calls, because the designer does not need that list.
+
+### What the agent writes
+
+The agent writes the [forms](#the-menu): what appears on the screen, where the fields are placed, which application variables the fields access, and what actions the buttons perform. The crate handles drawing, navigation and editing.
+
+A form may contain simple graphics, drawn using anti-aliased lines, arcs and rectangles. A conventional graphics API often has drawing state: the current pen, line thickness and colour. In minimal-ui, each drawing call specifies the geometry and the ink. An agent can understand a drawing call without having to reconstruct the drawing state from previous calls.
+
+### What the agent gets back
+
+Every step gives the agent feedback, the quickest first.
+
+**The compiler** checks the layout. An error in the layout, or in the paths through the forms, causes a build error:
+
+```rust
+const _: () = assert!(minimal_ui::check(&UI, &SCREEN));
 ```
 
-The application's build.rs converts the fonts. The build step keeps only the characters the forms use. Copy build.rs from template/. The first build downloads the fonts once, into ~/.cache/minimal-ui.
+**The [preview on the PC](#preview)** shows the screens as text: Braille dots for black and white, a PNM bitmap for colour. An agent works with text input and text output.
 
-The repo contains:
+**The board** shows what really happens:
 
-- **AGENTS.md**: the repository, the commands and the rules.
-- **SKILL.md**: a step-by-step recipe for agents.
-- **STYLE.md**: the rules for what a good menu looks like.
-- **`template/`**: a starting point.
-- **a preview on PC**: the same menu as the board.
+- a serial console, or RTT, to send keys and read results;
+- a CMSIS-DAP probe, to load firmware and inspect memory;
+- if timing is a concern, a logic analyzer, to see what the display receives, and when.
 
-The style guide allows an AI agent to check the menu has a consistent style.
+### Tools
+
+Write the tools in separate sessions. Debugging a tool fills the session with details that have nothing to do with the problem at hand. A finished tool is a single command, with a short, readable output.
+
+Examples: [board_bench.py](tools/board_bench.py), [fpga_wire.py](tools/fpga_wire.py).
+
+### Example
+
+The following is a prompt given to an agent to develop a user interface for a simple device.
+
+**Prompt:**
 
 ```
 Do not generate, first discuss.
-Build a working Rust firmware application using minimal-ui. Follow AGENTS.md and SKILL.md, and start from template/.
-Board is WeAct STM32F411, SPI display is ST7789 240 × 320, and console uses USB serial. Use hardware SPI for the display. Use the onboard LED. Start on a single page titled BLINK LED with one setting, Rate. Rate setting choices are Off, 1 per second, 2 per second, and 4 per second, with Off as the default. Use a timer, duty cycle 50%, for the LED so blinking continues while the console waits for input. Debounce the onboard USER key. Pressing the USER key moves to the next rate, in circular fashion. Apply each change immediately.
-Using the console, press n to move to the next rate and p to move to the previous one. n and p wrap, like the USER key.
-Assess feasibility. List any missing hardware details. Propose display wiring and ask for confirmation.
-Show me a preview of the menu. Always ask before flashing the board.
+Build a working Rust firmware application using minimal-ui.
+Follow AGENTS.md and SKILL.md, and start from template/.
+Board is WeAct STM32F411, SPI display is ST7789 240 × 320, and console uses USB serial.
+Use hardware SPI for the display.
+Use the onboard LED.
+Start on a single page titled BLINK LED with one setting, Rate.
+Rate setting choices are Off, 1 per second, 2 per second, and 4 per second, with Off as the default.
+Use a timer, duty cycle 50%, for the LED so blinking continues while the console waits for input.
+Debounce the onboard USER key.
+Pressing the USER key moves to the next rate, in circular fashion.
+Apply each change immediately.
+Goal: respond in less than 100 ms, using less than 4 KB of RAM for the menu.
+Measure both on the board.
+If the goal is not met, tell me where and why.
+Using the console, press n to move to the next rate and p to move to the previous one.
+n and p wrap, like the USER key.
+Assess feasibility.
+List any missing hardware details.
+Propose display wiring and ask for confirmation.
+Show me a preview of the menu.
+Always ask before flashing the board.
 Walk through all settings and use the console screendump to test the firmware on the board.
 Ask the user to confirm what you cannot see, e.g. LED blink rates.
 Is my intent clear?
 ```
 
-Refine the prompt until intent is clear. Next:
+Follow the pattern of the example prompt: postpone code generation until the agent has clearly understood the intent.
+
+Refine the prompt until intent is clear.
+
+**Prompt:**
 
 ```
 Do any questions remain?
 ```
 
-Data is better than inference. Next:
+Data is better than inference.
+
+**Prompt:**
 
 ```
 Do you need more data?
 ```
 
-Then:
+**Prompt:**
 
 ```
 proceed.
 ```
 
+## Getting started
+
+The crate is available from git, not from crates.io. The API may still change.
+
+Give the agent access to the repository and describe what the device should do. Ask the agent to read [SKILL.md](SKILL.md) and start from [template/](template/).
+
+By hand: copy [template/](template/), and point the two dependencies in its `Cargo.toml` to the repository:
+
+```toml
+[dependencies]
+# sim: the preview on the PC; leave it out on the microcontroller
+minimal-ui = { git = "https://github.com/koendv/minimal-ui", features = ["sim"] }
+
+[build-dependencies]
+minimal-ui-fonts = { git = "https://github.com/koendv/minimal-ui" }
+```
+
+The application needs a build step to convert the fonts. The build step keeps all printable ASCII characters, the characters used by the forms and any extra run-time characters declared by the application. The first build downloads the fonts to `~/.cache/minimal-ui`.
+
 ## Preview
 
-![animated gif](docs/py32f030_menu.gif)
+The same menu can be run on the PC and on the microcontroller. The PC preview models the display controller, so it shows the pixels the display receives. An agent can design and check a menu before the hardware is available.
 
-Run the menu on your PC. Example: a black and white screendump:
+Run the demo on the PC:
 
-```
-$ cd minimal-ui-demo/
-$ cargo run --example preview -- n n s v
-```
-
-where the arguments `n n s v` are: next, next, select, view.
-
-A colour image:
-
-```
-$ cd minimal-ui-demo/
-$ MINIMAL_UI_PNM=. cargo run --example preview -- i
-$ gimp image-01.pnm
+```sh
+cd minimal-ui-demo/
+cargo run --example preview -- n s v
 ```
 
-A command overview:
+The keys `n s v` mean next, select, view. The screen is printed as [Braille dots](docs/preview-braille.md).
 
+For a colour image of the same form:
+
+```sh
+MINIMAL_UI_PNM=. cargo run --example preview -- n s i
 ```
-$ cargo run --example preview -- --help
-```
 
-On a real device, screendump is an optional console feature. Screendump gives:
+![Colour screendump](docs/preview.png)
 
-- an agent feedback from code running on the actual device
-- a user remote support over slow modem links
+The preview writes `image-01.pnm`. For a list of the commands, run `cargo run --example preview -- --help`.
 
-## Hardware
+The same keys can be used on the serial console of the microcontroller. With the optional screendump features, an agent can walk through the menu and compare the screens of the running firmware with the PC preview.
 
-A companion project implements the colour expansion in Verilog, on an FPGA, as an Arm or RISC-V peripheral device: [clut-dma](https://github.com/koendv/clut-dma). The device reads the bitmap from RAM using DMA, applies colour, sends the RGB to the SPI device, and interrupts the processor when finished.
-
-With clut-dma, hardware expands the colours and streams pixels over SPI: on the Cortex-M1, an update of the whole screen is 2.5 times faster than in software.
-
-With clut-dma, the bitmap holds two tile rows or the whole screen.
-
-- A bitmap of two tile rows uses the least RAM and gives the fastest update. The processor draws one tile row while clut-dma sends the other, and polls clut-dma between tile rows. Using interrupts, clut-dma interrupts the processor once per tile row: 30 times for 240 × 240 pixels, about once a millisecond.
-- A bitmap of the whole screen takes 17325 bytes for 240 × 280 pixels. The processor draws the whole bitmap once, then clut-dma sends the screen in one SPI write. Using interrupts, clut-dma interrupts the processor once at the end, so other tasks can run for about 26 ms.
-
-On the Cortex-M1 at 54 MHz, 240 × 240 pixels, SPI at 27 MHz: an update of the whole screen takes 29.4 ms with a bitmap of two tile rows, 36.7 ms with a bitmap of the whole screen.
-
-## AI
-
-This crate has been developed using an AI agent.
-
-For [comparison](docs/u8g2-comparison.md), the same menu written twice: once manually in C, once agent-generated in Rust.
-
-## Conclusion
-
-This project turned assumptions into measurements:
-
-1. A colour menu fits a small microcontroller. The demo runs on a PY32F030 at 48 MHz with 64 KiB flash and 8 KiB RAM. The menu in English and Chinese uses 2295 bytes of RAM. The whole firmware takes 36408 bytes of flash. A focus move takes 28.6 ms: below the 100 ms limit for a response that feels immediate.
-2. A menu needs no full frame buffer. A frame buffer for 240 × 280 pixels in RGB565 would take 134400 bytes. In minimal-ui, the menu takes only 2295 bytes of RAM, display memory included.
-3. Two bits per pixel are enough for anti-aliased menu text. A Chinese character at 24 pixels, with anti-aliasing, takes about 143 bytes of flash. The flash holds only the characters the forms use.
-4. The hardware extension offloads CPU work. With clut-dma, on a GoRV32 RISC-V core at 24 MHz, an update of the whole screen takes 59.4 ms. In software, the same update takes 130.0 ms. Both measurements ran on a Tang Nano 20K FPGA, with 240 × 240 pixels and SPI at 12 MHz.
+On a device in the field, the serial console can be used for remote support over a low-speed connection. Navigate the menu using console input (`nns`) and print the screen as Braille (`v`). [Example on the PY32F030](boards/py32f030/src/main.rs).
 
 ## Licence
 
 Commercial use of the code is allowed without attribution. The fonts in the firmware keep their own licences.
 
-- MIT No Attribution (MIT-0) for the project’s own code and documentation.
+- [MIT No Attribution](LICENSE) (MIT-0) for the project’s own code and documentation.
 - Apache License 2.0 (Apache-2.0) for the Material Symbols Outlined font.
 - SIL Open Font License 1.1 (OFL-1.1) for the Noto Sans CJK SC font.
 
 ## Links
 
-- The PY32F030 board is available as a [jlcpcb project](https://oshwlab.com/koendv/project_naxnomsv). [Schematic and PCB](docs/py32f030).
-- [clut-dma](https://github.com/koendv/clut-dma) hardware acceleration for minimal-ui
-- [u8g2 clut branch](https://github.com/koendv/u8g2/tree/clut) u8g2 in colour
+- The PY32F030 board is available as an [OSHWLab project](https://oshwlab.com/koendv/project_naxnomsv). [Schematic and PCB](docs/py32f030).
+- [clut-dma](https://github.com/koendv/clut-dma): hardware acceleration for minimal-ui.
+- [u8g2, branch clut](https://github.com/koendv/u8g2/tree/clut): u8g2 in colour.
 

@@ -28,6 +28,11 @@ fn demo() -> Demo {
 
 /// A menu of the demo on the model of the ST7789, its memory leaked.
 fn menu(state: &mut Demo) -> Menu<'static, Demo, SpiBus<'static, Spi, Dc>> {
+    menu_on(&SCREEN, &UI_EN, state)
+}
+
+/// A menu of ui on screen, on the model of the ST7789, its memory leaked.
+fn menu_on(screen: &'static minimal_ui::Screen, ui: &'static Ui<Demo>, state: &mut Demo) -> Menu<'static, Demo, SpiBus<'static, Spi, Dc>> {
     let (_m, spi, dc) = model();
     let tx: &'static mut [u8] = Box::leak(vec![0u8; tx_len::<Rgb444>(240)].into_boxed_slice());
     let mut display = Display::new(SpiBus::new(spi, dc, tx), Panel::P240X320, Rgb444);
@@ -37,7 +42,7 @@ fn menu(state: &mut Demo) -> Menu<'static, Demo, SpiBus<'static, Spi, Dc>> {
         bitmap: Box::leak(vec![0u8; buffer_len(240, 30)].into_boxed_slice()),
         map: Box::leak(vec![0u8; map_len(240, 30)].into_boxed_slice()),
     };
-    let mut m = Menu::new(&SCREEN, display, mem, &UI_EN);
+    let mut m: Menu<'_, _, _, _, 2> = Menu::new(screen, display, mem, ui);
     m.update(Event::Refresh, state).unwrap();
     m
 }
@@ -136,6 +141,48 @@ fn a_tap_on_nothing_does_nothing() {
     // the title and the status row take no tap
     same("s tap 120 30", "s");
     same("s tap 120 5", "s");
+}
+
+#[test]
+fn a_tap_on_the_title_line_steps_no_value() {
+    // Settings: the title at baseline 48, the title zone to row 55; the
+    // language, the focus on entering, its bar from row 55, within half a
+    // row pitch of the title's baseline
+    same("s tap 200 48", "s");
+    same("s tap 200 40", "s");
+    let (_, st) = after("s tap 200 48 tap 200 40");
+    assert_eq!(st.language, 0);
+}
+
+/// the demo's screen without a title zone: the fields right below the
+/// status row
+static NO_TITLE: minimal_ui::Screen = minimal_ui::Screen { title_tile_rows: 0, ..SCREEN };
+
+/// a form of the language alone, its bar from row 31, the status row to
+/// row 23
+static LANGUAGE: Ui<Demo> = Ui {
+    forms: &[Form {
+        id: Page::Main,
+        items: &[
+            Item::Label { x: 8, y: 56, text: "Language" },
+            Item::Option { x: 128, y: 56, id: Sel::Language, width: 96, options: &["English", "中文"] },
+        ],
+    }],
+    font: TEXT,
+    icons: ICONS,
+    status: STATUS,
+    line_tile_rows: 4,
+};
+
+#[test]
+fn a_tap_on_the_status_row_steps_no_value() {
+    let mut state = demo();
+    let mut m = menu_on(&NO_TITLE, &LANGUAGE, &mut state);
+    m.update(Event::Tap { x: 200, y: 20 }, &mut state).unwrap();
+    assert_eq!(state.language, 0);
+    // below the status row, the half pitch kept: the language steps
+    m.update(Event::Tap { x: 200, y: 26 }, &mut state).unwrap();
+    assert_eq!(state.language, 1);
 }
 
 #[test]

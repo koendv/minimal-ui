@@ -1,0 +1,22 @@
+opt-level s:
+  curve        mode   chords pixels    samples   +chords     +walk   +writes     /chord  walk/px write/px
+  gentle arc   alias      16    341       4966     10715     39161      5114        669      114       14
+  gentle arc   aa         16    341       4438     13560     69366     10560        847      203       30
+  strong arch  alias      64    703      18608     44490     82900     10714        695      117       15
+  strong arch  aa         64    703      16496     61855    147143     22204        966      209       31
+  sharp turn   alias      32    350       9515     22085     42391      5514        690      121       15
+  sharp turn   aa         32    350       8459     27689     74465     11155        865      212       31
+  small curve  alias      16    114       4966     11068     13295      1764        691      116       15
+  small curve  aa         16    114       4438     15652     23495      3595        978      206       31
+  cycles; the stages' differences: the samples, the chords' setup, the walk of the pixels, the writes; per chord and per (anti-aliased) pixel
+opt-level 3:
+  curve        mode   chords pixels    samples   +chords     +walk   +writes     /chord  walk/px write/px
+  gentle arc   alias      16    341       1985     10364     49596      6926        647      145       20
+  gentle arc   aa         16    341       1781     13735     69920     10130        858      205       29
+  strong arch  alias      64    703       6106     43821    108556     14908        684      154       21
+  strong arch  aa         64    703       4964     64605    151712     21243       1009      215       30
+  sharp turn   alias      32    350       3594     21417     54632      7542        669      156       21
+  sharp turn   aa         32    350       3186     28469     76248     10692        889      217       30
+  small curve  alias      16    114       1985     10758     17393      2398        672      152       21
+  small curve  aa         16    114       1781     16165     24269      3465       1010      212       30
+  cycles; the stages' differences: the samples, the chords' setup, the walk of the pixels, the writes; per chord and per (anti-aliased) pixel

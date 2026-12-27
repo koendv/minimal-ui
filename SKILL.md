@@ -17,7 +17,8 @@ Before you design, ask the user, and do not guess:
 
 - the size of the panel: 240 x 240, 240 x 280 or 240 x 320 (the ST7789's; the ILI9341 240 x 320); a GC9A01: assume 240 x 240, round, and ask the user to confirm;
 - its corners: rectangular, or rounded, and then their radius in pixels; a round GC9A01: a radius of 120, the glass a circle;
-- the keys: three, four or five, a rotary encoder, or touch (`EDIT`, STYLE.md §7, rule 1).
+- the keys: three, four or five, a rotary encoder, or touch (`EDIT`, STYLE.md §7, rule 1);
+- what the display shows when nobody is in the menu: the menu itself, a measured value, a picture; and where its data comes from.
 
 Other panels may be rectangular or have other corners. If the user does not know the radius, measure it on the board, with a test pattern written for the purpose (the crate has none): straight to the display, past the menu (`menu.display()`, `window()`, then the pixels row by row through the bus), draw in each corner quarter circles of radius 8, 16, … 64, centred on the corner's inside, each in its own colour (red, orange, yellow, green, cyan, blue, magenta, white), the rest black. An arc whose radius is at least the panel's shows whole; a smaller one is cut on the diagonal, where the rounded corner hides it. The smallest arc unbroken in its middle gives the radius; then again in steps of 2 from there. Then `Event::Refresh` brings the menu back. (The at32f405-app's 240 x 280 panel: 45 pixels.)
 
@@ -46,26 +47,34 @@ cd my-ui
 
 The template's files:
 - `src/forms.rs`: the user interface; change it to yours.
-- `src/main.rs`: the preview, and `check()` at compile time; leave it, but for `SCREEN`, the panel's size and zones.
+- `src/main.rs`: the preview, and `check()` at compile time; leave it, but for `SCREEN`, the panel's size and zones, and the depth and the width in the preview's call, `preview::<_, 2, 240>` (2 bpp, 240 wide; a picture: A picture, in step 3).
 - `build.rs`: makes the fonts from the texts in `src/forms.rs`; change `runtime_chars` only.
-- `.cargo/config.toml`: a theme of the user interface's own, commented out; only when asked for other colours (STYLE.md §9.2): copy `minimal-ui/themes/default.toml`, change the colours, make the `.rs` with `tools/minimal-ui-theme`, and name it there.
+
+The colours: `type Theme = minimal_ui::DefaultTheme;` in `src/forms.rs`, the crate's own. A theme of the user interface's own only when asked for other colours (STYLE.md §9.2):
+- copy `minimal-ui/themes/default.toml` to `src/theme.toml`, and change the colours;
+- make the `.rs`: in `<minimal-ui>/tools/minimal-ui-theme`, `cargo run -- -o <my-ui>/src/theme.rs <my-ui>/src/theme.toml`; read its warnings;
+- add `mod theme;` to `src/main.rs`, and name it in `App`: `type Theme = crate::theme::Theme;`.
+
+After a change of the `.toml`, run the tool again: nothing checks the `.rs` against it.
 
 ## 2. The state and its ids
 
-Each kind of value has its own id type, an enum of yours. A kind your forms do not use gets an empty enum (`enum None_ {}`).
+Each kind of value has its own id type, an enum of yours. A kind your forms do not use gets an empty enum, one for all such kinds: `#[derive(Clone, Copy, PartialEq)] enum None_ {}`. Not `()`: with an empty enum the compiler leaves out the code of that kind; without a picture 150 to 350 bytes of flash, without an exit button 70 to 150.
 
 | associated type | used by | method you write |
 |---|---|---|
 | `Page` | `Form { id }`, `Action::Goto`, `Choose { page }` | none (derive `Clone, Copy, PartialEq`) |
 | `Flag` | `Check` | `fn flag(&mut self, id) -> &mut bool` |
-| `Num` | `Number`, `Bar`, `Char` | `fn num(&mut self, id) -> &mut u8` |
+| `Num` | `Number`, `Bar`, `Char` | `fn num(&mut self, id) -> &mut i16` |
 | `Sel` | `Option`, `Radio`, `Choose`, `Rows::Choice` | `fn sel(&mut self, id) -> &mut u8` (the index of the choice) |
-| `Txt` | `Text` | `fn text(&mut self, id, out: &mut dyn core::fmt::Write)` |
+| `Txt` | `Text` | `fn text(&mut self, id, out: &mut dyn core::fmt::Write)`; derive `Clone, Copy, PartialEq` |
 | `Level` | `Icon` | `fn level(&mut self, id) -> u8` (the index of the icon) |
 | `List` | `ListLine`, `ListChoose`, `Rows::List` | `list_len`, `list_text`, `list_sel` |
-| `Exit` | `Action::Exit(code)` | none: an enum of the codes, e.g. `enum Exit { Start }` (derive `Clone, Copy`); `()` if there is no exit button |
+| `Exit` | `Action::Exit(code)` | none: an enum of the codes, e.g. `enum Exit { Start }` (derive `Clone, Copy`); your empty enum if there is no exit button |
+| `Picture` | `Picture` | `fn draw(…)` (A picture, in step 3); derive `Clone, Copy, PartialEq`; your empty enum if there is no picture |
+| `Theme` | the colours | none: `minimal_ui::DefaultTheme`, or your theme's type (step 1) |
 
-`flag`, `num`, `sel` and `list_sel` return the same place for an id at each call, a field of your state: the menu redraws the fields of a changed value by that place. A value kept in two places, or one your application changes itself, needs `Event::Refresh`. So does a list whose entries change: send `Event::Refresh` at once, before the next key or tap. The menu fits an open picker to the list and never chooses a row that is gone, but a tap before the Refresh lands on what the screen still shows.
+`flag`, `num`, `sel` and `list_sel` return the same place for an id at each call, a field of your state: the menu redraws the fields of a changed value by that place. A value your application changes itself: `menu.dirty(Dirty::Num(id), &mut state)` (or `Flag`, `Sel`, `List`), then `menu.send(&mut state)`: the rows of its fields alone. The same for a text from your state that changed: `Dirty::Txt(id)`. Several marks, then one `send()`: one block of rows; marks not yet sent go with the next `update()`. Keys and touch need no `dirty()`: `update()` marks and sends. A value kept in two places needs `Event::Refresh`. So does a list whose entries change: send `Event::Refresh` at once, before the next key or tap. The menu fits an open picker to the list and never chooses a row that is gone, but a tap before the Refresh lands on what the screen still shows.
 
 Also `const EDIT: Edit`:
 - `Edit::UpDown`: for next/prev/select keys or a rotary encoder; select enters an edit mode, where next and prev change the value.
@@ -77,7 +86,7 @@ Two hooks, optional, for forms that do something:
 
 The traps:
 - **Every method of a kind you use must be written.** The defaults panic (`unreachable!`). A `Check` without `flag()` builds, then panics in the preview.
-- All id enums derive `Clone, Copy`; `Page` also `PartialEq`.
+- All id enums derive `Clone, Copy`; `Page`, `Txt` and `Picture` also `PartialEq`.
 - Every form id appears once in `forms`; a second one panics when the menu starts.
 
 ## 3. The forms
@@ -159,7 +168,7 @@ The columns below are for a width of 240; another width moves the right column, 
 `check(&UI, &SCREEN)` runs at compile time. If an item breaks a rule, the build stops with a message, e.g.:
 - `check: an item reaches into the status row`;
 - `check: an item lies outside the screen`;
-- `check: a form has no field the cursor can take`;
+- `check: a form has no field the cursor can take` (a form with a picture needs none);
 - `check: an item runs past the right edge` (a text, the number of a `Bar`, the longest option of a `Choose` or `Option`), or `past the left edge` (a centred button);
 - `check: an item off the grid of tiles: x a multiple of 8 (a number, a centred button and an icon excepted)`;
 - `check: an item reaches into the tiles of a field (its bar, and a tile at each side for the corners)`: a label too long for its row, in some language, or two fields too close; shorten the text or move the field (STYLE.md, §2 rule 9).
@@ -183,12 +192,13 @@ It also walks the paths through your forms, from the first one, as a user would 
 | `Check { x, y, id, text }` | a checkbox, then text |
 | `Radio { x, y, id, value, text }` | chosen: `sel(id)` becomes value |
 | `Option { x, y, id, width, options }` | one of `options`, at the right of `width` pixels |
-| `Number { x, y, id, min, max, format }` | `Format::Unsigned`, `Signed`, `Hex` |
-| `Bar { x, y, id, min, max, step, width, scale, wrap, value }` | a bar for min..max (u8), a change of `step` a key; max on the grid min + k × step (`check()`); `width` pixels, or 0 for a pixel per step; `scale` 1, 2 or 4 multiplies that; `wrap: true` goes from max to min by a key or a tap; `value: true` writes the number after it |
+| `Number { x, y, id, min, max, step, wrap, format }` | an `i16` for min..max, a change of `step` a key; max on the grid min + k × step (`check()`); a value off the grid is shown as it is, and a key goes to the next grid value; `wrap: true` goes from max to min by a key or a tap, for a clock, else held at the ends; `Format::Decimal`, `Padded` (zeros in front: hours, minutes) or `Hex` (one to four digits, from 0) |
+| `Bar { x, y, id, min, max, step, width, scale, wrap, value }` | a bar for min..max (`i16`, min not below 0), a change of `step` a key; max on the grid min + k × step (`check()`); `width` pixels, or 0 for a pixel per step; `scale` 1, 2 or 4 multiplies that; `wrap: true` goes from max to min by a key or a tap; `value: true` writes the number after it |
 | `Char { x, y, id }` | a character: space, A–Z, a–z, 0–9 |
 | `Choose { x, y, id, options, page }` | the option chosen; select opens `page`, a choice screen |
 | `Scroll { x, y, visible, rows }` | a scroll group: `visible` rows from y, 32 pixels apart |
 | `ListLine`, `ListChoose` | the same, for a list from the state |
+| `Picture { x, y, w, h, id }` | a region drawn by your `draw(id, …)`: `y` its top, not a baseline; not a field; not in a scroll group |
 
 The rows of a scroll group (add `Rows` to the `use minimal_ui::{…}` line of `forms.rs`):
 - `visible`: the rows shown at once, at most the content rows (6 on 240 x 280); fewer rows than `visible` is fine.
@@ -210,6 +220,37 @@ Form { id: Page::Mode, items: &[
 A choice screen is left by choosing an option; it needs no Back button. Elsewhere, a way back is a button: `Action::Back` goes back one form, and again from there, up to four levels deep; there is no back key.
 
 The cursor wraps: next on the last field goes to the first.
+
+### A picture
+
+A region of the screen your application draws, beside the menu: a graph, a gauge, a trace. It is not a field: it has no focus, and the keys and touch go to the menu. The fields go beside it, in a column, with short labels ("T/div", "V/div", "Run"). The example: `<minimal-ui>/tests/oscilloscope/scope.rs`, a trace beside a column of fields, 280 × 240 in landscape.
+
+- The item: `Item::Picture { x, y, w, h, id }`; `y` is the region's top. `check()` stops the build on a region off the screen or over the status row, and on a picture in a scroll group.
+- The drawing: `fn draw` in `App`, in screen coordinates, not the region's. Nothing clips to the region: draw inside it. The frame is a strip of the screen, `H` pixel rows from `f.y0()`; `draw` is called for each strip the region meets, and what falls outside the strip is dropped. Draw only the strip's rows:
+
+```rust
+use minimal_ui::{Frame, ink};
+
+#[derive(Clone, Copy, PartialEq)]
+pub enum Pic { Level }
+
+// in impl App for State: type Picture = Pic;
+fn draw<const D: u32, const W: usize, const H: usize>(&mut self, _id: Pic, f: &mut Frame<'_, D, W, H>) {
+    let ink = const { ink::<D>(0) };
+    // the region 0, 0, 200, 240: the level a bar up from the bottom
+    let top = 239 - self.level as i32;
+    for y in top.max(f.y0())..240.min(f.y0() + H as i32) {
+        f.fill(y, 40, 160, &ink);
+    }
+}
+```
+
+- The frame's writes: `fill(y, a, b, &ink)` pixels a..=b of a row, `vfill(x, a, b, &ink)` of a column, `put_level(x, y, level, &ink)` a pixel at level 1 to 3. The shapes (a thick anti-aliased `Line`, `RoundBox`, `RoundFrame`, `Arc`, `Slab`, text) are minimal-draw's: add `minimal-draw = { path = "<minimal-ui>/minimal-draw" }` to `Cargo.toml`; each is described at the top of its file, `<minimal-ui>/minimal-draw/src/`.
+- The colours, the inks: `ink::<D>(n)`, in an inline const block. Ink 0 is the text colour at 2 and 4 bpp, ink 1 the focus colour at 4 bpp. At 8 bpp the inks are your theme's (step 1, a theme of your own): in its TOML, `[light.inks]` and `[dark.inks]`, the same names in both, `trace = "#D02020"`; then `use crate::theme::inks;` and `ink::<D>(inks::TRACE)`. The first ink is also ink 0 at 2 and 4 bpp: the text colour there. More inks than the depth has stop the build: one at 2 bpp, two at 4 bpp.
+- A change: the menu does not see the picture's data. After it changes, `menu.dirty(Dirty::Picture(Pic::Level, first, last), &mut state)` and `menu.send(&mut state)` send pixel rows `first` to `last` of the screen again, clipped to the region; the region's top and bottom row send all of it (here `0, 239`). Send only the rows that changed, the old drawing's and the new: fewer rows, more frames a second. At 2 bpp whole tile rows. Whole rows: a field in those rows is sent with them. In the preview, `r` draws it again.
+- A form of only pictures has no field: `check()` accepts it. The keys and touch do nothing on it; the application takes the select and calls `menu.goto()`, then `menu.send()`. As the first form, Back returns to it. `check()` follows buttons only: it does not check the paths of the forms behind it. Keep that menu shallow, a Back on every form.
+- A text over a picture: an item before the picture in the form lies under it, an item after over it. Its anti-aliased edge is drawn in the content background: where a text lies over a picture, draw the picture there in the text's background colour. Better, keep texts off the picture.
+- At 2 bpp a picture is in the text colour: ink 0 alone, anti-aliased or solid. The menu's type names the screen's width: `Menu<'_, _, _, _, 2, 280>` on the board, `preview::<_, 2, 280>` in the preview; a wrong width stops at the first picture drawn. At 4 and 8 bpp: The depth, step 5.
 
 ### Texts and fonts
 
@@ -267,7 +308,7 @@ cargo run -- n s v | <minimal-ui>/tools/braille2pbm.py --height 280 --scale 3 -o
 
 (`--all` for every `v` of the line; lines of other text, a board's `done …`, are skipped.)
 
-In the braille the focus and the `Min` buttons are inverted: solid dots with the text cut out (for OCR: white text on black). A `Full` button is a plain line until it has the focus.
+In the braille at 2 bpp the focus and the `Min` buttons are inverted: solid dots with the text cut out (for OCR: white text on black). A `Full` button is a plain line until it has the focus. At 4 and 8 bpp nothing is inverted: a dot where the level is 2/3 or full, a bar's text included.
 
 Braille has no colour and no grey: a field in its edit mode looks the same as with the focus only (the edit colour differs), and anti-aliased edges are ink. To check an edit mode, or any colour, use `i`: the PNM is the screen as the display shows it; `t` first for the dark theme.
 
@@ -279,11 +320,12 @@ The loop is: edit `forms.rs`, `cargo run -- … v`, read, change. Check every fo
 
 - The same `forms.rs` goes into the firmware.
 - The application gives the menu its display and the memory, then calls `menu.update(event, &mut state)` for each key.
+- The depth: 2 bpp by default, the template's, for the least RAM: a bitmap of one tile row, 480 bytes and 15 of tile map on a screen 240 wide, `Menu<'_, _, _, _, 2>`. 8 or 4 bpp for a picture in colours: the menu drawn in strips of `H` pixel rows, `Menu<'_, _, _, _, 8, 240, 8>` (8 bpp, 240 wide, strips of 8), its memory a strip, `Memory { bitmap: &mut [0u8; 240 * 8 * 8 / 8], map: &mut [] }`: 1,920 bytes at 8 bpp, 960 at 4 bpp. The forms are the same at every depth; the preview's call names the same depth and width. Where the SPI is the limit the depth costs no time: on the AT32F405 (216 MHz) a whole screen of the demo takes 32.8 ms at 2 bpp and 32.1 ms at 8 bpp. On a 64 MHz Cortex-M0+ the processor is the limit: the oscilloscope, 280 × 240, 9 frames a second at 2 bpp, 12 at 8 bpp. `boards/stm32g0` and `boards/at32f405` show the depths, with the features `bpp8`, `bpp4` and `picture`.
 - The display goes on a bus. A DMA bus is preferred, even with one buffer: on the PY32F030 at opt-level `"z"` a whole screen takes 126 ms, against 156 ms blocking, in the same RAM. Two buffers in ping-pong: 98 ms, for 360 bytes more; the menu draws the next pixel row while the DMA sends the row before. The bus is the board's, on the trait `Bus`; the model is the `dma_bus.rs` of the nearest board: `boards/stm32g0` (embassy-stm32, DMA1 by its registers), `boards/py32f030` (py32f0xx-hal), `boards/at32f405` (registers only), `boards/esp32` and `boards/esp32c3` (esp-hal).
 - The crate's `SpiBus`, on any `embedded-hal` SPI device and DC pin, needs no DMA: for bringing up a panel.
 - The pixel format: `Rgb444` is preferred where the controller and the panel take it (the ST7789, the GC9A01; the ILI9341 takes only `Rgb565`). RGB444 sends a quarter fewer bytes, 3 for 2 pixels against 4: on the STM32G0 at opt-level `"z"` a whole screen takes 42 ms in RGB444, against 64 ms in RGB565, and the two DMA buffers 720 bytes against 960. The menu's colours are the themes' cluts, in either format.
 - The console of the boards: the board reads a key, a character, from its UART, and turns it into an event for `menu.update()`, as the preview does; `v` and `i` call `menu.print(Print::Braille, …)` and `menu.print(Print::Pnm, …)`, with the crate's features `view` and `image` (without them no printing code in the firmware). See the key loop of `boards/stm32g0/src/main.rs`.
-- The release profile: `opt-level = "z"`, for size; the menu then takes some 43 ms for a whole screen and 14 ms for a focus move on a 64 MHz Cortex-M0+. For speed (INTENT.md's limits: over 100 ms), `opt-level = 3` for the whole firmware: there 31 ms and 9 to 10 ms, a quarter less time, a third more flash (12 KiB); with a blocking bus 68 ms instead of 178. Where speed pays: OVERVIEW.md, What the measurements say.
+- The release profile: `opt-level = "z"`, for size; the menu then takes some 42 ms for a whole screen and 14 ms for a focus move on a 64 MHz Cortex-M0+. For speed (INTENT.md's limits: over 100 ms), `opt-level = 3` for the whole firmware: there 31 ms and 9 to 10 ms, a quarter less time, a third more flash (12 KiB); with a blocking bus 68 ms instead of 178. Where speed pays: OVERVIEW.md, What the measurements say.
 - A touch panel: the forms stay as they are; touch works the same with either edit mode, and a touch panel alone takes `Edit::Select`. The workspace crates `cst816t` (the touch controller, on embedded-hal) and `touch-nav` (its samples as navigation, a step every 24 pixels from touch-down) turn touches into the menu's events, as five keys: a tap selects the focused field (`Event::Select`; with `Edit::Select` a value steps up, with `Edit::UpDown` it enters or leaves its edit mode); a drag up or down moves the focus (`Event::Move`, held at the first and last field); a drag left or right steps the focused value (`Event::Step`: right is more, held at its ends, faster when the drag is fast: x2, x5); a swipe from the left edge goes back (`Event::Back`), as on Apple Watch and Wear OS. Nothing is aimed at, so the rows need not be finger-sized. `boards/at32f405`, `boards/arm-can-tool` and `boards/py32f030` show it, with the panel's size and measured margins in their `NAV` constant.
 
 See `boards/stm32g0` (the Nucleo-G0B1RE, the representative target) and `boards/esp32` (the convenient first board) in the repository, and their Embassy examples in `src/bin/embassy.rs`; `boards/at32f405`, `boards/arm-can-tool` and `boards/py32f030` for a touch panel.

@@ -29,7 +29,7 @@ use crate::font::Font;
 use crate::layout::{self, bar_rows, pitch};
 use crate::menu::STACK;
 use crate::screen::Screen;
-use crate::ui::{Action, App, Item, Rows, Ui, Width};
+use crate::ui::{Action, App, Format, Item, Rows, Ui, Width};
 
 /// The checks of ui on screen, the layout and the paths through the forms;
 /// panics with the message of the rule broken.
@@ -50,6 +50,9 @@ pub const fn check<A: App>(ui: &Ui<A>, screen: &Screen) -> bool {
 pub const fn check_layout<A: App>(ui: &Ui<A>, screen: &Screen) -> bool {
     if core::mem::size_of::<A::Page>() > 1 {
         panic!("check: a form id is an enum without data, of at most 256 forms");
+    }
+    if ui.forms.is_empty() {
+        panic!("check: a user interface without forms");
     }
     let (a, d) = (ui.font.ascent(), ui.font.descent());
     let status = screen.status_tile_rows as i32 * 8;
@@ -75,7 +78,8 @@ pub const fn check_layout<A: App>(ui: &Ui<A>, screen: &Screen) -> bool {
             line(&items[i], screen, a, d, ui.line_tile_rows);
             edges(&items[i], &ui.font, &ui.icons, screen);
             grid(&items[i]);
-            any |= items[i].selectable() || matches!(items[i], Item::Scroll { rows: Rows::List(_), .. });
+            // or a picture: the application takes the select, and goto()
+            any |= items[i].selectable() || matches!(items[i], Item::Scroll { rows: Rows::List(_), .. } | Item::Picture { .. });
             i += 1;
         }
         if !any {
@@ -107,6 +111,10 @@ pub const fn check_layout<A: App>(ui: &Ui<A>, screen: &Screen) -> bool {
 /// the grid of tiles, or the font too tall. The rows of a scroll group are
 /// whole tiles apart: its first row stands for all.
 const fn line<A: App>(it: &Item<A>, screen: &Screen, a: i32, d: i32, line: u16) {
+    // a picture: its region, as tall as it is
+    if let Item::Picture { .. } = *it {
+        return;
+    }
     let (top, h) = bar_rows(it.y() as i32, a, d);
     let (r0, r1) = crate::roles::tile_span(top, h, screen.height_px as i32);
     if r1 - r0 > line as i32 {
@@ -403,6 +411,16 @@ const fn paths<A: App>(ui: &Ui<A>) -> Paths {
 /// a form), its values in order.
 const fn item<A: App>(it: &Item<A>, screen: &Screen, a: i32, d: i32, top: i32) {
     let (w, h) = (screen.width_px as i32, screen.height_px as i32);
+    // a picture: its region, y its top
+    if let Item::Picture { x, y, w: pw, h: ph, .. } = *it {
+        if x as i32 + pw as i32 > w || y as i32 + ph as i32 > h {
+            panic!("check: an item lies outside the screen");
+        }
+        if (y as i32) < top {
+            panic!("check: an item reaches into the status row");
+        }
+        return;
+    }
     let x = match *it {
         Item::Label { x, .. }
         | Item::Text { x, .. }
@@ -418,6 +436,7 @@ const fn item<A: App>(it: &Item<A>, screen: &Screen, a: i32, d: i32, top: i32) {
         | Item::Choose { x, .. }
         | Item::ListLine { x, .. }
         | Item::ListChoose { x, .. } => x as i32,
+        Item::Picture { .. } => return,
     };
     let y = it.y() as i32;
     if x >= w || y > h {
@@ -433,17 +452,6 @@ const fn item<A: App>(it: &Item<A>, screen: &Screen, a: i32, d: i32, top: i32) {
         panic!("check: an item reaches into the status row");
     }
     match *it {
-        Item::Number { min, max, .. } => {
-            if min > max {
-                panic!("check: min greater than max");
-            }
-        }
-        Item::Bar { .. } => bar(it),
-        Item::Option { options, .. } | Item::Choose { options, .. } => {
-            if options.is_empty() {
-                panic!("check: a choice without options");
-            }
-        }
         Item::Scroll { visible, rows, .. } => {
             if visible == 0 {
                 panic!("check: a scroll group shows no rows");
@@ -451,10 +459,8 @@ const fn item<A: App>(it: &Item<A>, screen: &Screen, a: i32, d: i32, top: i32) {
             if bar_top + bar_h + (visible as i32 - 1) * pitch(a, d) > h {
                 panic!("check: the rows of a scroll group do not fit on the screen");
             }
-            if let Rows::Choice { options, .. } = rows
-                && options.is_empty()
-            {
-                panic!("check: a choice without options");
+            if let Rows::Choice { options, .. } = rows {
+                choice(options);
             }
             if let Rows::Items(r) = rows {
                 if r.is_empty() {
@@ -462,12 +468,49 @@ const fn item<A: App>(it: &Item<A>, screen: &Screen, a: i32, d: i32, top: i32) {
                 }
                 let mut i = 0;
                 while i < r.len() {
-                    bar(&r[i]);
+                    if let Item::Picture { .. } = r[i] {
+                        panic!("check: a picture in a scroll group");
+                    }
+                    values(&r[i]);
                     i += 1;
                 }
             }
         }
+        _ => values(it),
+    }
+}
+
+/// The values of a field, at the top or a row of a scroll group: a number,
+/// min ..= max within its format; a bar on its grid; a choice, its options.
+const fn values<A: App>(it: &Item<A>) {
+    match *it {
+        Item::Number { min, max, step, format, .. } => {
+            if min > max {
+                panic!("check: min greater than max");
+            }
+            if matches!(format, Format::Hex) && min < 0 {
+                panic!("check: a hexadecimal number below 0");
+            }
+            if step == 0 {
+                panic!("check: a number needs step above 0");
+            }
+            if (max as i32 - min as i32) % step as i32 != 0 {
+                panic!("check: a number's max off its grid: min + a multiple of step");
+            }
+        }
+        Item::Bar { .. } => bar(it),
+        Item::Option { options, .. } | Item::Choose { options, .. } => choice(options),
         _ => {}
+    }
+}
+
+/// A choice: an option at least, at most 256, its index a byte.
+const fn choice(options: &[&str]) {
+    if options.is_empty() {
+        panic!("check: a choice without options");
+    }
+    if options.len() > 256 {
+        panic!("check: a choice of more than 256 options (its index a byte)");
     }
 }
 
@@ -492,10 +535,13 @@ const fn bar<A: App>(it: &Item<A>) {
         if min > max {
             panic!("check: min greater than max");
         }
+        if min < 0 {
+            panic!("check: a bar below 0");
+        }
         if max == 0 || step == 0 {
             panic!("check: a bar needs max and step above 0");
         }
-        if (max - min) % step != 0 {
+        if (max as i32 - min as i32) % step as i32 != 0 {
             panic!("check: a bar's max off its grid: min + a multiple of step");
         }
     }
@@ -546,7 +592,7 @@ const fn known_width<A: App>(it: &Item<A>, font: &Font, icons: &Font) -> i32 {
 /// they share no tile); the rows of a scroll group each.
 const fn grid<A: App>(it: &Item<A>) {
     let x = match *it {
-        Item::Number { .. } | Item::Icon { .. } | Item::Button { width: Width::Min, .. } => return,
+        Item::Number { .. } | Item::Icon { .. } | Item::Button { width: Width::Min, .. } | Item::Picture { .. } => return,
         Item::Scroll { x, rows, .. } => {
             if let Rows::Items(r) = rows {
                 let mut i = 0;
@@ -589,6 +635,11 @@ const fn meet(p: Tiles, q: Tiles) -> bool {
 const fn tiles<A: App>(it: &Item<A>, font: &Font, icons: &Font, s: &Screen) -> (Tiles, Option<Tiles>) {
     let (a, d) = (font.ascent(), font.descent());
     let (sw, sh) = (s.width_px as i32, s.height_px as i32);
+    // a picture: the tiles of its region, no bar
+    if let Item::Picture { x, y, w, h, .. } = *it {
+        let (x, y) = (x as i32, y as i32);
+        return ((x / 8, (x + w as i32 + 7) / 8, y / 8, (y + h as i32 + 7) / 8), None);
+    }
     let (l, r) = extent(it, font, icons, sw);
     let y = it.y() as i32;
     // the rows below the first, of a scroll group

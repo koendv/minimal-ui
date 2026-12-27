@@ -32,11 +32,13 @@ mod fonts {
     include!("fonts/icons_24.rs");
 }
 
+/// the default theme, its cluts by the trait Theme
+type D = minimal_ui::DefaultTheme;
 use minimal_ui::display::{ST7789, ST7789_ADAFRUIT};
 use minimal_ui::screen::{buffer_len, get_nibble, map_len, tx_len, Screen};
 use minimal_ui::sim::{model, Dc, NoDelay, Spi};
 use minimal_ui::{
-    Action, App, Bus, Clut, Display, Edit, Event, Font, Form, Item, Memory, Menu, Orientation, Panel, PixelFormat, Request, Rgb444, SpiBus, Ui, Width,
+    Action, App, Bus, Clut, Display, Edit, Event, Font, Form, Item, Memory, Menu, Orientation, Panel, PixelFormat, Request, Rgb444, SpiBus, Theme, Ui, Width,
 };
 use std::cell::RefCell;
 use std::rc::Rc;
@@ -214,10 +216,10 @@ fn ping_pong_odd_tile_columns() {
 /// The cluts of the themes where the engine reads them: aligned to 128.
 #[test]
 fn cluts_aligned() {
-    for c in [Rgb444::LIGHT, Rgb444::DARK, <minimal_ui::Rgb565 as PixelFormat>::LIGHT, <minimal_ui::Rgb565 as PixelFormat>::DARK] {
+    for c in [D::LIGHT_444, D::DARK_444, D::LIGHT_565, D::DARK_565] {
         assert_eq!(c as *const Clut as usize % 128, 0, "a clut not aligned to 128 bytes");
     }
-    assert!(*Rgb444::LIGHT == minimal_ui::theme::LIGHT_444 && *Rgb444::DARK == minimal_ui::theme::DARK_444);
+    assert!(*D::LIGHT_444 == minimal_ui::default_theme::LIGHT_444 && *D::DARK_444 == minimal_ui::default_theme::DARK_444);
 }
 
 /// The demo with a bitmap of buf_rows tile rows: each update's requests
@@ -242,16 +244,16 @@ fn run(s: &'static Screen, panel: Panel, buf_rows: u16) -> Vec<Vec<u8>> {
 
     let mem = Memory { bitmap: &mut bitmap, map: &mut map };
     let mut state = Demo { language: 0, backlight: true, sleep: false, brightness: 8, speed: 1, stop_bits: 0, status: [5, 3, 3, 1, 0], vram: MUI_2BPP_VRAM };
-    let mut menu = Menu::new(s, display, mem, &UI_EN);
+    let mut menu: Menu<'_, _, _, _, 2> = Menu::new(s, display, mem, &UI_EN);
 
     use Event::*;
     let events = [Refresh, Next, Next, Prev, Dark, Next, Select, Status, Light, Home, Next, Next, Next];
     let mut screens = Vec::new();
-    let mut clut = Rgb444::LIGHT;
+    let mut clut = D::LIGHT_444;
     for (n, ev) in events.into_iter().enumerate() {
         match ev {
-            Dark => clut = Rgb444::DARK,
-            Light => clut = Rgb444::LIGHT,
+            Dark => clut = D::DARK_444,
+            Light => clut = D::LIGHT_444,
             Status => state.status = [1, 2, 0, 1, 1],
             _ => {}
         }

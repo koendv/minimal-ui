@@ -1,0 +1,7 @@
+[package]
+name = "minimal-draw"
+version = "0.0.0"
+description = "Drawing into a frame buffer of CLUT indices, 4 or 8 bits a pixel, integer only"
+edition.workspace = true
+license.workspace = true
+publish = false

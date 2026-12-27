@@ -11,12 +11,13 @@
 //! The memory: the bitmap and the tile map of the whole screen (feature
 //! full), or of two tile rows (with clut-dma two halves in ping-pong); in
 //! the memory clut_dma reads (.fbmem), the cluts too (.clut), in software
-//! as with clut_dma.
+//! as with clut_dma. With the feature bpp4 or bpp8 the menu at 4 or 8 bits
+//! a pixel: strips of STRIP pixel rows (in the environment at build time,
+//! default 8), in .fbmem, word aligned, no tile map; with clut-dma two in
+//! ping-pong, clut_dma at DEPTH 2 or 3, in software one.
 //!
 //! One translation a build: English, or with the feature zh Chinese (the
 //! font of that translation alone); the option Language switches nothing.
-//! The GoRV32 English only: with Chinese its 32 KiB are 2.4 KB short,
-//! before the stack.
 //!
 //! The console: 115200 baud on the board's USB serial (/dev/ttyUSB1). A
 //! character a key, not echoed: n p s u d h r next, prev, select, up,
@@ -63,14 +64,48 @@ const UI: &Ui<Demo> = &UI_EN;
 #[cfg(feature = "zh")]
 const UI: &Ui<Demo> = &UI_ZH;
 const _: () = assert!(minimal_ui::check(UI, &SCREEN));
-#[cfg(all(feature = "zh", target_arch = "riscv32"))]
-compile_error!("the GoRV32: English only; Chinese does not fit in its 32 KiB with the stack");
+
+/// a decimal number, at build time
+const fn parse(s: &str) -> usize {
+    let b = s.as_bytes();
+    assert!(!b.is_empty(), "STRIP: a decimal number");
+    let mut n = 0;
+    let mut i = 0;
+    while i < b.len() {
+        assert!(b[i].is_ascii_digit(), "STRIP: a decimal number");
+        n = n * 10 + (b[i] - b'0') as usize;
+        i += 1;
+    }
+    n
+}
+
+/// the depth: 8 or 4 bpp with the feature bpp8 or bpp4, else 2
+const BPP: u32 = if cfg!(feature = "bpp8") {
+    8
+} else if cfg!(feature = "bpp4") {
+    4
+} else {
+    2
+};
+
+/// the strip at 4 and 8 bpp: STRIP pixel rows in the environment at build
+/// time, default 8
+const STRIP: usize = match option_env!("STRIP") {
+    Some(v) => parse(v),
+    None => 8,
+};
+
+#[cfg(all(feature = "full", any(feature = "bpp4", feature = "bpp8")))]
+compile_error!("full: at 2 bpp only; at 4 and 8 bpp a strip of STRIP pixel rows");
+
+/// the menu of the board, at its depth
+type BoardMenu<'a> = Menu<'a, Demo, FpgaBus, Rgb444, BPP, 240, STRIP>;
 
 /// who expands the colours
 const ENGINE: &str = if cfg!(feature = "clut-dma") { "clut_dma" } else { "software" };
 
 /// The requests to clut_dma since the last call; 0 in software.
-fn requests(menu: &mut Menu<'static, Demo, FpgaBus>) -> u32 {
+fn requests(menu: &mut BoardMenu<'static>) -> u32 {
     #[cfg(feature = "clut-dma")]
     return core::mem::take(&mut menu.display().bus.requests);
     #[cfg(not(feature = "clut-dma"))]
@@ -83,10 +118,21 @@ fn requests(menu: &mut Menu<'static, Demo, FpgaBus>) -> u32 {
 /// the tile rows of the bitmap: the whole screen, or two
 const ROWS: u16 = if cfg!(feature = "full") { 30 } else { 2 };
 
+/// the strips at 4 and 8 bpp: two in ping-pong with clut-dma, else one
+const STRIPS: usize = if cfg!(feature = "clut-dma") { 2 } else { 1 };
+/// the bitmap: at 2 bpp ROWS tile rows, at 4 and 8 bpp STRIPS strips
+const BITMAP_LEN: usize = if BPP == 2 { buffer_len(240, ROWS) } else { 240 * BPP as usize / 8 * STRIP * STRIPS };
+/// the tile map, at 2 bpp only
+const MAP_LEN: usize = if BPP == 2 { map_len(240, ROWS) } else { 0 };
+
+/// Word aligned: clut_dma reads FB_START on a whole word at 4 and 8 bpp.
+#[repr(C, align(4))]
+struct Aligned<const N: usize>([u8; N]);
+
 #[unsafe(link_section = ".fbmem")]
-static mut BITMAP: [u8; buffer_len(240, ROWS)] = [0; buffer_len(240, ROWS)];
+static mut BITMAP: Aligned<BITMAP_LEN> = Aligned([0; BITMAP_LEN]);
 #[unsafe(link_section = ".fbmem")]
-static mut MAP: [u8; map_len(240, ROWS)] = [0; map_len(240, ROWS)];
+static mut MAP: [u8; MAP_LEN] = [0; MAP_LEN];
 /// a pixel row
 static mut TX: [u8; tx_len::<Rgb444>(240)] = [0; tx_len::<Rgb444>(240)];
 
@@ -168,9 +214,12 @@ fn main() -> ! {
     }
     hw::uart_init();
     hw::timer_init();
-    let (bitmap, map, tx) = unsafe { (&mut *(&raw mut BITMAP), &mut *(&raw mut MAP), &mut *(&raw mut TX)) };
+    let (bitmap, map, tx) = unsafe { (&mut (*(&raw mut BITMAP)).0, &mut *(&raw mut MAP), &mut *(&raw mut TX)) };
     let vram = bitmap.len() + map.len() + tx.len();
     say!("\nminimal-ui: Tang Nano 20K, ", hw::NAME, ", ", ENGINE, "; bitmap ", bitmap.len(), " + tile map ", map.len(), " + transmit row ", tx.len(), " = ", vram, " bytes\n");
+    if BPP != 2 {
+        say!("minimal-ui: ", BPP, " bpp, strips of ", STRIP, " pixel rows\n");
+    }
 
     let mut d = Delay;
     bus::lcd_reset(&mut d);
@@ -180,7 +229,7 @@ fn main() -> ! {
     display.on(&mut d).unwrap();
     let mem = Memory { bitmap, map };
     let mut state = Demo { language: 0, backlight: true, sleep: false, brightness: 8, speed: 1, stop_bits: 0, status: [5, 3, 3, 1, 0], vram: vram as u32 };
-    let mut menu = Menu::new(&SCREEN, display, mem, UI);
+    let mut menu: BoardMenu<'_> = Menu::new(&SCREEN, display, mem, UI);
     if cfg!(feature = "bench") {
         MENU_BASE.store(hw::sp(), core::sync::atomic::Ordering::Relaxed);
         say!("menu: Menu ", core::mem::size_of_val(&menu), " bytes\n");

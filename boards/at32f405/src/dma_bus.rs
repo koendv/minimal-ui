@@ -14,8 +14,8 @@ use crate::stream::show;
 use crate::{set, spi3, spi_drain, spi_write, CS, DC, HZ};
 use minimal_ui::Bus;
 
-/// a pixel row of RGB444, 240 pixels
-pub const ROW: usize = 360;
+/// a pixel row of RGB444, WIDTH pixels
+pub const ROW: usize = minimal_ui::tx_len::<minimal_ui::Rgb444>(crate::WIDTH as u16);
 
 const DMA1: usize = 0x4002_6000;
 const STS: usize = DMA1;

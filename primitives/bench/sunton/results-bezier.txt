@@ -1,0 +1,19 @@
+bezier: us a curve (of 20): i128, i64, i32; i128 / i32
+bezier: gentle arc  alias: i128 1055.7 us, i64 484.6 us, i32 244.2 us; 4.3
+bezier: gentle arc  aa   : i128 1314.3 us, i64 638.7 us, i32 343.7 us; 3.8
+bezier: strong arch alias: i128 2787.3 us, i64 1239.6 us, i32 595.6 us; 4.6
+bezier: strong arch aa   : i128 4066.3 us, i64 1843.9 us, i32 872.8 us; 4.6
+bezier: sharp turn  alias: i128 1432.2 us, i64 635.6 us, i32 307.6 us; 4.6
+bezier: sharp turn  aa   : i128 1869.2 us, i64 859.7 us, i32 427.8 us; 4.3
+bezier: small curve alias: i128 603.7 us, i64 258.6 us, i32 120.1 us; 5.0
+bezier: small curve aa   : i128 919.7 us, i64 397.8 us, i32 173.6 us; 5.2
+bezier: the split of i32, ns a curve: samples, + chords set up, + the walk, + the writes
+bezier: split gentle arc  alias: samples 9500 ns, chords 31850 ns, walk 182500 ns, writes 11850 ns
+bezier: split gentle arc  aa   : samples 4450 ns, chords 47500 ns, walk 250100 ns, writes 28150 ns
+bezier: split strong arch alias: samples 16200 ns, chords 139550 ns, walk 404750 ns, writes 24300 ns
+bezier: split strong arch aa   : samples 14200 ns, chords 227600 ns, walk 542100 ns, writes 75450 ns
+bezier: split sharp turn  alias: samples 8800 ns, chords 69450 ns, walk 206150 ns, writes 12550 ns
+bezier: split sharp turn  aa   : samples 8000 ns, chords 98200 ns, walk 274400 ns, writes 34200 ns
+bezier: split small curve alias: samples 4850 ns, chords 34350 ns, walk 66600 ns, writes 4100 ns
+bezier: split small curve aa   : samples 4450 ns, chords 56800 ns, walk 88450 ns, writes 11200 ns
+bezier: shown, the four curves, i32, anti-aliased

@@ -4,7 +4,9 @@
 //! minimal-ui on the at32f405-app debugger board (AT32F405RCT7, Cortex-M4F,
 //! 216 MHz, 96 KB RAM) with its ST7789 240x280 panel, a screen of 240x240
 //! on it: the demo menu of mui_2bpp, the forms of minimal-ui-demo/demo/forms.rs,
-//! as on the PC. A bitmap of one tile row. No HAL exists for the AT32F405:
+//! as on the PC. A bitmap of one tile row; with the feature bpp8 or bpp4 the
+//! menu at 8 or 4 bpp, a strip of STRIP pixel rows (in the environment at
+//! build time, default 8). No HAL exists for the AT32F405:
 //! the clocks, the pins, SPI3 and TMR1 by their registers (at32f4xx-pac).
 //!
 //! The board (at32f405-app, applications/pinout.h): SPI3 SCK PB12, MOSI
@@ -29,7 +31,14 @@
 //! With the feature template: the template's user interface
 //! (template/src/forms.rs) on its screen, the whole panel, 240 x 280, with a
 //! status row of 24 pixels and 24-pixel icons, as the preview on the PC; 1,
-//! 2 the battery low, full.
+//! 2 the battery low, full. At 2 bpp only.
+//!
+//! The feature picture: the oscilloscope example (tests/oscilloscope/
+//! scope.rs) in place of the demo, at 8 or 4 bpp (bpp8, bpp4), the panel in
+//! landscape, 280 x 240. The keys as above, without 1 and 2; g the picture
+//! sent again (menu.dirty(), menu.send()). While running, a pass a frame when no key
+//! came, and each second "fps N", the frames a second, also shown beside
+//! the graph. The touch as for the demo, in the panel's portrait axes.
 
 #![no_std]
 #![no_main]
@@ -40,11 +49,60 @@ use core::fmt::Write as _;
 use cortex_m_rt::entry;
 use panic_halt as _;
 
+/// a decimal number, at build time
+const fn parse(s: &str) -> usize {
+    let b = s.as_bytes();
+    assert!(!b.is_empty(), "STRIP: a decimal number");
+    let mut n = 0;
+    let mut i = 0;
+    while i < b.len() {
+        assert!(b[i].is_ascii_digit(), "STRIP: a decimal number");
+        n = n * 10 + (b[i] - b'0') as usize;
+        i += 1;
+    }
+    n
+}
+
+/// the depth: 8 or 4 bpp with the feature bpp8 or bpp4, else 2
+const BPP: u32 = if cfg!(feature = "bpp8") {
+    8
+} else if cfg!(feature = "bpp4") {
+    4
+} else {
+    2
+};
+
+/// the strip at 4 and 8 bpp: STRIP pixel rows in the environment at build
+/// time, default 8
+const STRIP: usize = match option_env!("STRIP") {
+    Some(v) => parse(v),
+    None => 8,
+};
+
+#[cfg(all(feature = "template", any(feature = "bpp4", feature = "bpp8", feature = "picture")))]
+compile_error!("the template at 2 bpp only, without the picture");
+
+/// the width of the screen: 240, the oscilloscope's 280 (landscape)
+pub const WIDTH: usize = if cfg!(feature = "picture") { 280 } else { 240 };
+
+/// the panel: the whole 240 x 280, or with the feature picture turned to
+/// landscape, 280 x 240
+#[cfg(not(feature = "picture"))]
+const PANEL: Panel = Panel::P240X280_FLIP;
+#[cfg(feature = "picture")]
+const PANEL: Panel = Panel::new(&minimal_ui::display::ST7789, 240, 280, 0, 20, minimal_ui::Orientation::Rot90);
+
+/// the menu of the board, at its depth
+type BoardMenu<'a, A, B> = Menu<'a, A, B, Rgb444, BPP, WIDTH, STRIP>;
+
 /// the fonts of the forms, by build.rs
 mod fonts {
     include!(concat!(env!("OUT_DIR"), "/fonts.rs"));
-    #[cfg(not(feature = "template"))]
+    #[cfg(not(any(feature = "template", feature = "picture")))]
     pub use ICON_FONT as ICONS_24;
+    // the icons of the oscilloscope's Ui, none shown
+    #[cfg(feature = "picture")]
+    pub use ICON_FONT as ICONS_20;
 }
 
 use minimal_ui::screen::{buffer_len, map_len};
@@ -52,21 +110,30 @@ use minimal_ui::screen::{buffer_len, map_len};
 use minimal_ui::screen::tx_len;
 use minimal_ui::{Bus, Display, Event, Memory, Menu, Panel, Rgb444};
 // the template's forms import these themselves
-#[cfg(not(feature = "template"))]
+#[cfg(not(any(feature = "template", feature = "picture")))]
 use minimal_ui::{Action, App, Edit, Font, Form, Item, Ui, Width};
+#[cfg(feature = "picture")]
+use minimal_draw::line::Line;
+#[cfg(feature = "picture")]
+use minimal_ui::{App, Dirty, Edit, Field, Font, Form, Frame, Item, Screen, Ui, ink};
 
-#[cfg(not(feature = "template"))]
+#[cfg(not(any(feature = "template", feature = "picture")))]
 include!("../../../minimal-ui-demo/demo/forms.rs");
+// the oscilloscope example, 280 x 240 (its SCREEN)
+#[cfg(feature = "picture")]
+include!("../../../tests/oscilloscope/scope.rs");
+#[cfg(feature = "picture")]
+const _: () = assert!(minimal_ui::check(&UI, &SCREEN));
 #[cfg(feature = "template")]
 include!("../../../template/src/forms.rs");
 
 /// the whole panel, 240 x 280: the demo's screen (demo/forms.rs), Back at
 /// the bottom
-#[cfg(not(feature = "template"))]
+#[cfg(not(any(feature = "template", feature = "picture")))]
 const DEMO_HEIGHT: u16 = 280;
-#[cfg(not(feature = "template"))]
+#[cfg(not(any(feature = "template", feature = "picture")))]
 const _: () = assert!(minimal_ui::check(&UI_EN, &SCREEN));
-#[cfg(not(feature = "template"))]
+#[cfg(not(any(feature = "template", feature = "picture")))]
 const _: () = assert!(minimal_ui::check(&UI_ZH, &SCREEN));
 
 /// the template's screen, as its preview: the whole panel, 240 x 280, the
@@ -78,8 +145,8 @@ const _: () = assert!(minimal_ui::check(&UI, &SCREEN));
 
 /// The demo: a new language, when the option is no longer edited: the menu
 /// starts again in the other language, as menu.c.
-#[cfg(not(feature = "template"))]
-fn follow<B: Bus>(menu: &mut Menu<'_, Demo, B>, state: &mut Demo, shown: &mut u8) {
+#[cfg(not(any(feature = "template", feature = "picture")))]
+fn follow<B: Bus>(menu: &mut BoardMenu<'_, Demo, B>, state: &mut Demo, shown: &mut u8) {
     if !menu.editing() && state.language != *shown {
         *shown = state.language;
         menu.set_ui(if *shown == 0 { &UI_EN } else { &UI_ZH });
@@ -88,10 +155,22 @@ fn follow<B: Bus>(menu: &mut Menu<'_, Demo, B>, state: &mut Demo, shown: &mut u8
 }
 /// The template: one language.
 #[cfg(feature = "template")]
-fn follow<B: Bus>(_menu: &mut Menu<'_, State, B>, _state: &mut State, _shown: &mut u8) {}
+fn follow<B: Bus>(_menu: &mut BoardMenu<'_, State, B>, _state: &mut State, _shown: &mut u8) {}
+
+/// The oscilloscope: one language; the picture sent again after a change,
+/// by a key or a touch.
+#[cfg(feature = "picture")]
+fn follow<B: Bus>(menu: &mut BoardMenu<'_, Scope, B>, state: &mut Scope, _shown: &mut u8) {
+    if state.stale {
+        state.stale = false;
+        let (lo, hi) = state.rows();
+        menu.dirty(Dirty::Picture(Pic::Trace, lo, hi), state);
+        menu.send(state).unwrap();
+    }
+}
 
 /// `status 1`, `status 2`: the demo's status changes.
-#[cfg(not(feature = "template"))]
+#[cfg(not(any(feature = "template", feature = "picture")))]
 fn set_status(state: &mut Demo, first: bool) {
     state.status = if first { [1, 2, 0, 1, 1] } else { [8, 2, 0, 1, 0] };
 }
@@ -153,12 +232,13 @@ mod touch;
 /// the board, calmer than touch_nav.c's defaults (1.3-inch panel): dead
 /// zone 25 px (15). Position mode: a step per notch crossed, no repeat, no
 /// time: vertically a notch every 32 px (a menu row), horizontally 24, 16,
-/// 16, 12 px (short travel from the middle); hysteresis 4 px.
+/// 16, 12 px (short travel from the middle); hysteresis 4 px. With the
+/// feature picture the panel in landscape, 280 x 240, the margins swapped.
 const NAV: touch_nav::Config = touch_nav::Config {
-    width: 240,
-    height: 280,
-    margin_x: 14,
-    margin_y: 6,
+    width: WIDTH as i16,
+    height: if cfg!(feature = "picture") { 240 } else { 280 },
+    margin_x: if cfg!(feature = "picture") { 6 } else { 14 },
+    margin_y: if cfg!(feature = "picture") { 14 } else { 6 },
     // the first notch at the edge of the dead zone: steps every 24 pixels
     // from touch-down
     dead_zone: 24,
@@ -474,12 +554,13 @@ fn main() -> ! {
     unsafe { core::ptr::read_volatile(s.dt().as_ptr()) };
     let _ = s.sts().read();
 
-    let mut bitmap = [0u8; buffer_len(240, 1)];
-    let mut map = [0u8; map_len(240, 1)];
+    // at 4 and 8 bpp a strip, WIDTH x STRIP pixels, no tile map
+    let mut bitmap = [0u8; if BPP == 2 { buffer_len(WIDTH as u16, 1) } else { WIDTH * BPP as usize / 8 * STRIP }];
+    let mut map = [0u8; if BPP == 2 { map_len(WIDTH as u16, 1) } else { 0 }];
     #[cfg(feature = "blocking")]
-    let mut tx = [0u8; tx_len::<Rgb444>(240)];
+    let mut tx = [0u8; tx_len::<Rgb444>(WIDTH as u16)];
     #[cfg(feature = "blocking")]
-    let (bus, kind, buffers) = (SpiBus { tx: &mut tx, pixels: false }, "blocking bus", tx_len::<Rgb444>(240));
+    let (bus, kind, buffers) = (SpiBus { tx: &mut tx, pixels: false }, "blocking bus", tx_len::<Rgb444>(WIDTH as u16));
     #[cfg(not(feature = "blocking"))]
     let (mut a, mut b) = ([0u8; CHUNK_ROWS * dma_bus::ROW], [0u8; CHUNK_ROWS * dma_bus::ROW]);
     #[cfg(not(feature = "blocking"))]
@@ -497,7 +578,10 @@ fn main() -> ! {
         bitmap.len() + map.len() + buffers,
         " bytes\n"
     );
-    let mut display = Display::new(bus, Panel::P240X280_FLIP, Rgb444);
+    if BPP != 2 {
+        say!("minimal-ui: ", BPP, " bpp, strips of ", STRIP, " pixel rows\n");
+    }
+    let mut display = Display::new(bus, PANEL, Rgb444);
     // the start-up of at32f405-app (LVGL's generic MIPI driver), in place of
     // display.init(): sleep in, software reset, sleep out, normal mode,
     // MADCTL, COLMOD (here RGB444, there RGB565), display on
@@ -530,8 +614,14 @@ fn main() -> ! {
     }
     // all 240 x 320 of the panel memory black, then display on: no noise
     // before the first frame, nor below the 240 x 240 of the menu
-    display.bus.command(0x2A, &[0, 0, 0, 239]).unwrap();
-    display.bus.command(0x2B, &[0, 0, 0x01, 0x3F]).unwrap();
+    // (in landscape, MV, the columns 320 and the rows 240)
+    if cfg!(feature = "picture") {
+        display.bus.command(0x2A, &[0, 0, 0x01, 0x3F]).unwrap();
+        display.bus.command(0x2B, &[0, 0, 0, 239]).unwrap();
+    } else {
+        display.bus.command(0x2A, &[0, 0, 0, 239]).unwrap();
+        display.bus.command(0x2B, &[0, 0, 0x01, 0x3F]).unwrap();
+    }
     display.bus.command(0x2C, &[]).unwrap();
     for _ in 0..320 {
         display.bus.buffer()[..360].fill(0);
@@ -541,17 +631,22 @@ fn main() -> ! {
     display.bus.command(0x29, &[]).unwrap();
     let vram = (size_of_val(&bitmap) + size_of_val(&map) + buffers) as u32;
     let mem = Memory { bitmap: &mut bitmap, map: &mut map };
-    #[cfg(not(feature = "template"))]
+    #[cfg(not(any(feature = "template", feature = "picture")))]
     let (mut state, ui) = (Demo { language: 0, backlight: true, sleep: false, brightness: 8, speed: 1, stop_bits: 0, status: [5, 3, 3, 1, 0], vram }, &UI_EN);
     #[cfg(feature = "template")]
     let (mut state, ui, _) = (State::new(), &UI, vram);
-    let mut menu = Menu::new(&SCREEN, display, mem, ui);
+    #[cfg(feature = "picture")]
+    let (mut state, ui, _) = (Scope::new(), &UI, vram);
+    let mut menu: BoardMenu<'_, _, _> = Menu::new(&SCREEN, display, mem, ui);
     if cfg!(feature = "bench") {
         MENU_BASE.store(cortex_m::register::msp::read() as usize, core::sync::atomic::Ordering::Relaxed);
         println!("menu: Menu {} bytes", core::mem::size_of_val(&menu));
     }
     let mut shown = 0u8;
     let mut n = 0u32;
+    // the frames while running, counted over a second
+    #[cfg(feature = "picture")]
+    let (mut frames, mut since) = (0u32, now());
 
     let t0 = now();
     menu.update(Event::Refresh, &mut state).unwrap();
@@ -561,7 +656,13 @@ fn main() -> ! {
     // left/right the value, a swipe from the left edge to the right back
     let (i2c, mut rst) = touch::init(&dp);
     let _ = cst816t::reset(&mut rst, &mut d);
-    let mut panel = cst816t::Cst816t::new(i2c, cst816t::Config { width: 240, height: 280, ..cst816t::Config::DEFAULT });
+    // the samples in the screen's axes: with the feature picture turned to
+    // landscape as the display (Rot90), x the panel's y mirrored, y its x
+    #[cfg(not(feature = "picture"))]
+    let tc = cst816t::Config { width: 240, height: 280, ..cst816t::Config::DEFAULT };
+    #[cfg(feature = "picture")]
+    let tc = cst816t::Config { swap_xy: true, mirror_x: true, width: 280, height: 240, ..cst816t::Config::DEFAULT };
+    let mut panel = cst816t::Cst816t::new(i2c, tc);
     match panel.init() {
         Ok(chip) => say!("touch: ", chip, ", firmware ", panel.firmware().unwrap_or(0), "\n"),
         Err(_) => println!("touch: no answer on I2C1"),
@@ -631,7 +732,32 @@ fn main() -> ! {
             }
             continue;
         }
-        let Some(c) = console_read() else { continue };
+        let Some(c) = console_read() else {
+            // the oscilloscope running: a frame when no key came
+            #[cfg(feature = "picture")]
+            if state.run {
+                if state.frame() {
+                    let (lo, hi) = state.rows();
+                    menu.dirty(Dirty::Picture(Pic::Trace, lo, hi), &mut state);
+                    menu.send(&mut state).unwrap();
+                }
+                frames += 1;
+                let us = us_since(since);
+                if us >= 1_000_000 {
+                    // the fps shown, averaged: its rows sent when it changed
+                    if state.measured(frames, us) {
+                        menu.dirty(Dirty::Txt(Txt::Fps), &mut state);
+                        menu.send(&mut state).unwrap();
+                    }
+                    say!("fps ", state.fps as u32, "\n");
+                    (frames, since) = (0, now());
+                }
+            } else {
+                // stopped: the count of frames from the start of the run
+                (frames, since) = (0, now());
+            }
+            continue;
+        };
         let t0 = now();
         let ev = match c {
             b'n' => Some(Event::Next),
@@ -641,6 +767,13 @@ fn main() -> ! {
             b'd' => Some(Event::Down),
             b'h' => Some(Event::Home),
             b'r' => Some(Event::Refresh),
+            #[cfg(feature = "picture")]
+            b'g' => {
+                menu.dirty(Dirty::Picture(Pic::Trace, 0, GRAPH_H as u16 - 1), &mut state);
+                menu.send(&mut state).unwrap();
+                None
+            }
+            #[cfg(not(feature = "picture"))]
             b'1' | b'2' => {
                 set_status(&mut state, c == b'1');
                 Some(Event::Status)

@@ -25,7 +25,7 @@ mod fonts {
 use minimal_ui::display::ST7789_ADAFRUIT;
 use minimal_ui::screen::{buffer_len, map_len, tx_len, Screen};
 use minimal_ui::sim::{model, Model, NoDelay, RAM_W};
-use minimal_ui::{App, Display, Edit, Event, Field, Font, Form, Item, Memory, Menu, Panel, Rgb444, Rows, SpiBus, Ui};
+use minimal_ui::{App, Dirty, Display, Edit, Event, Field, Font, Form, Item, Memory, Menu, Panel, Rgb444, Rows, SpiBus, Ui};
 use std::cell::RefCell;
 use std::rc::Rc;
 
@@ -34,7 +34,7 @@ enum Page {
     Main,
     Pick,
 }
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, PartialEq)]
 enum No {}
 #[derive(Clone, Copy)]
 enum List {
@@ -64,7 +64,9 @@ impl App for S {
     type Txt = No;
     type Level = No;
     type List = List;
-    type Exit = ();
+    type Exit = No;
+    type Picture = No;
+    type Theme = minimal_ui::DefaultTheme;
     const EDIT: Edit = Edit::Select;
 
     fn list_len(&mut self, _: List) -> u16 {
@@ -132,7 +134,7 @@ impl Sim {
         // two tile rows: ping-pong with the feature clut-dma
         let bitmap: &'static mut [u8] = Box::leak(vec![0u8; buffer_len(SCREEN.width_px, 2)].into_boxed_slice());
         let map: &'static mut [u8] = Box::leak(vec![0u8; map_len(SCREEN.width_px, 2)].into_boxed_slice());
-        let mut menu = Menu::new(&SCREEN, display, Memory { bitmap, map }, &UI);
+        let mut menu: Menu<'_, _, _, _, 2> = Menu::new(&SCREEN, display, Memory { bitmap, map }, &UI);
         menu.update(Event::Refresh, st).unwrap();
         Sim { m, menu, y_off }
     }
@@ -367,4 +369,22 @@ fn the_focused_row_stays() {
     st.entries.truncate(7);
     sim.keys(&[Event::Refresh, Event::Select], &mut st);
     assert_eq!((st.sel, st.changed), (6, 0), "row 6 chosen again, the same");
+}
+
+/// A selection set by the application, marked by menu.dirty(): the rows of
+/// the list line and the list choice alone, the title not; the screen that
+/// of a whole redraw; changed() not called.
+#[test]
+fn a_selection_set_by_the_application() {
+    let mut st = S::new(3, 0);
+    let mut sim = Sim::new(&mut st);
+    sim.m.borrow_mut().take_rows();
+    st.sel = 2;
+    sim.menu.dirty(Dirty::List(List::L), &mut st);
+    sim.menu.send(&mut st).unwrap();
+    let (lo, hi) = sim.m.borrow_mut().take_rows().map(|(a, b)| (a - sim.y_off, b - sim.y_off)).unwrap();
+    // the bars of the fields at 72 and 104: below the title, above 128
+    assert!(lo >= 48 && hi < 128, "{lo} {hi}");
+    assert_eq!(sim.screen(), Sim::new(&mut S::new(3, 2)).screen());
+    assert_eq!(st.changed, 0);
 }

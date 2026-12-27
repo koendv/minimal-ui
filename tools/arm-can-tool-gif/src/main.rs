@@ -64,7 +64,7 @@ fn main() {
         map: Box::leak(vec![0u8; map_len(SCREEN.width_px, SCREEN.tile_rows())].into_boxed_slice()),
     };
     let mut state = Tool::new("Nov 21 2026", ram, |_| {});
-    let mut menu = Menu::new(&SCREEN, display, mem, &UI_EN);
+    let mut menu: Menu<'_, _, _, _, 2> = Menu::new(&SCREEN, display, mem, &UI_EN);
     menu.update(Event::Refresh, &mut state).unwrap();
     let mut shown = 0u8;
     for (n, &(ev, ms)) in KEYS.iter().enumerate() {

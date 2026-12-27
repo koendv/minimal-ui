@@ -1,0 +1,40 @@
+/opt/xpack-arm-none-eabi-gcc-14.2.1-1.1/bin/../lib/gcc/arm-none-eabi/14.2.1/../../../../arm-none-eabi/bin/ld: warning: obj/line_bench.o: missing .note.GNU-stack section implies executable stack
+/opt/xpack-arm-none-eabi-gcc-14.2.1-1.1/bin/../lib/gcc/arm-none-eabi/14.2.1/../../../../arm-none-eabi/bin/ld: NOTE: This behaviour is deprecated and will be removed in a future version of the linker
+  _ZN10thick_ring4line4Walk6across17haa835a74022a3927E 728 bytes
+  _ZN10thick_ring4line4Walk6across17hb941982032ed7f5dE 736 bytes
+  rs_line_frame 2212 bytes
+opt-level s:
+  angle   width      rows   Murphy  M/rows
+  0°          2     31457   109458    3.48
+  0°          8     37931   202968    5.35
+  0°         16     46563   327648    7.04
+  30°         2     67305   126916    1.89
+  30°         8     77232   241960    3.13
+  30°        16     86345   395033    4.58
+  45°         2     63039   142566    2.26
+  45°         8     72654   266466    3.67
+  45°        16    105165   451663    4.29
+  70°         2    103664   115930    1.12
+  70°         8    113416   221219    1.95
+  70°        16    125648   361662    2.88
+  frames that differ: 0; checksum of the rows frames 2cb12d7b; lit at 30°: [259, 862, 1666]; stack 684 bytes
+/opt/xpack-arm-none-eabi-gcc-14.2.1-1.1/bin/../lib/gcc/arm-none-eabi/14.2.1/../../../../arm-none-eabi/bin/ld: warning: obj/line_bench.o: missing .note.GNU-stack section implies executable stack
+/opt/xpack-arm-none-eabi-gcc-14.2.1-1.1/bin/../lib/gcc/arm-none-eabi/14.2.1/../../../../arm-none-eabi/bin/ld: NOTE: This behaviour is deprecated and will be removed in a future version of the linker
+  _ZN10thick_ring4line4Walk6across17hda2245648c41aa14E 776 bytes
+  _ZN10thick_ring4line4Walk6across17hfa794b08d5b2fb92E 872 bytes
+  rs_line_frame 3810 bytes
+opt-level 3:
+  angle   width      rows   Murphy  M/rows
+  0°          2     26227    89118    3.40
+  0°          8     31330   174336    5.56
+  0°         16     38134   288072    7.55
+  30°         2     46275    95727    2.07
+  30°         8     51852   190579    3.68
+  30°        16     59849   316125    5.28
+  45°         2     38920   100318    2.58
+  45°         8     44427   199798    4.50
+  45°        16     73692   342745    4.65
+  70°         2     68550    82857    1.21
+  70°         8     73503   169456    2.31
+  70°        16     81616   285164    3.49
+  frames that differ: 0; checksum of the rows frames 2cb12d7b; lit at 30°: [259, 862, 1666]; stack 680 bytes

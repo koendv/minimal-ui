@@ -18,7 +18,7 @@ arch, elf = sys.argv[1], sys.argv[2]
 keys = sys.argv[3] if len(sys.argv) > 3 else "nnpphnnh"
 clut_dma = os.environ.get("CLUT_DMA", os.path.expanduser("~/src/clut-dma"))
 openocd = os.environ.get("OPENOCD", "/opt/xpack-openocd-0.12.0-4/bin/openocd")
-cfg, run = {"m1": ("fpga/tang_nano_20k_arm/m1.cfg", "m1_run"), "rv": ("fpga/tang_nano_20k_riscv/rv.cfg", "rv_run")}[arch]
+cfg, run = {"m1": ("fpga/tang_nano_20k_arm/m1.cfg", "m1_run"), "rv": ("fpga/tang_nano_20k_riscv_fbmem/rv.cfg", "rv_run")}[arch]
 s = serial.Serial("/dev/ttyUSB1", 115200, timeout=0.2)
 # drained until quiet: the firmware of a run cut short may still be
 # printing, and its rest would start the output of this run

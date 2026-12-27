@@ -2,9 +2,10 @@
 // Copyright (c) 2026 Koen De Vleeschauwer
 
 //! minimal-ui-theme: the cluts of a theme for minimal-ui, from a TOML file
-//! to a Rust file. Run by hand, not in the build: the crate includes the
-//! Rust file as it is, `minimal-ui/themes/default.rs`, or the file that the
-//! variable MINIMAL_UI_THEME names (DESIGN.md, Colours).
+//! to a Rust file. Run by hand, not in the build: the application includes
+//! the Rust file in its sources, a module, and names its type in `App`,
+//! `type Theme = theme::Theme;`; minimal-ui includes its own,
+//! `minimal-ui/themes/default.rs`, as `DefaultTheme` (DESIGN.md, Colours).
 //!
 //!     minimal-ui-theme [-o THEME.rs] THEME.toml
 //!
@@ -29,8 +30,15 @@
 //! RGB444: a warning below the threshold, the file written all the same.
 //! So are the joins of the corners given: the inside the bar's background,
 //! the outside the content background, as the panel shows them.
-//! An error (the TOML, a role missing or unknown, a colour): no file, exit
-//! code 1.
+//! Inks, for the pictures of an application at 8 bpp, optional: `[light.inks]`
+//! and `[dark.inks]`, `name = "#RRGGBB"`, the same names in both, at most 64,
+//! numbered in the order of `[light.inks]`. Each ink three entries, the
+//! colour full, two thirds and a third, blended over the content background
+//! as the roles' blends (LIGHT_INKS_444, ...); a constant per name, its
+//! number, in the module `inks` (`trace` the constant `TRACE`).
+//!
+//! An error (the TOML, a role missing or unknown, a colour, the inks): no
+//! file, exit code 1.
 
 use std::process::exit;
 
@@ -77,6 +85,15 @@ type Pair = (u32, u32);
 /// the 11 roles of a theme, by role
 type Roles = [Pair; 11];
 
+/// the inks of a theme: the name, the colour RGB888, in the order of the file
+type Inks = Vec<(String, u32)>;
+
+/// the most inks: 64 + 3 x 64 entries of a CLUT of 256
+const MAX_INKS: usize = 64;
+
+/// a section of a theme: its roles, its inks
+type Section = (Roles, Inks);
+
 fn die(msg: &str) -> ! {
     eprintln!("minimal-ui-theme: {msg}");
     exit(1)
@@ -96,11 +113,30 @@ fn pair(v: &toml::Value, at: &str) -> Result<Pair, String> {
     }
 }
 
+/// the inks of [name.inks]: names of lower-case letters, digits and _, a
+/// letter first; colours
+fn inks(v: &toml::Value, name: &str) -> Result<Inks, String> {
+    let t = v.as_table().ok_or_else(|| format!("[{name}] inks: a table, [{name}.inks]"))?;
+    if t.len() > MAX_INKS {
+        return Err(format!("[{name}.inks]: {} inks, at most {MAX_INKS}", t.len()));
+    }
+    let mut out = Vec::new();
+    for (key, v) in t {
+        let ok = key.starts_with(|c: char| c.is_ascii_lowercase())
+            && key.chars().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '_');
+        if !ok {
+            return Err(format!("[{name}.inks] {key}: a name of lower-case letters, digits and _, a letter first"));
+        }
+        out.push((key.clone(), colour(v, &format!("[{name}.inks] {key}"))?));
+    }
+    Ok(out)
+}
+
 /// the roles of the section [name]: every role given, the corners derived
-/// unless given
-fn section(t: &toml::Table, name: &str) -> Result<Roles, String> {
+/// unless given; its inks
+fn section(t: &toml::Table, name: &str) -> Result<Section, String> {
     for key in t.keys() {
-        if !ROLES.iter().any(|r| r.0 == key) && !CORNERS.iter().any(|c| c.0 == key) {
+        if key != "inks" && !ROLES.iter().any(|r| r.0 == key) && !CORNERS.iter().any(|c| c.0 == key) {
             let names: Vec<&str> = ROLES.iter().map(|r| r.0).chain(CORNERS.iter().map(|c| c.0)).collect();
             return Err(format!("[{name}] {key}: not a role; the roles: {}", names.join(", ")));
         }
@@ -123,12 +159,16 @@ fn section(t: &toml::Table, name: &str) -> Result<Roles, String> {
             None => (r[bar].1, screen),
         };
     }
-    Ok(r)
+    let k = match t.get("inks") {
+        Some(v) => inks(v, name)?,
+        None => Vec::new(),
+    };
+    Ok((r, k))
 }
 
 /// the light and the dark theme of a file, the default's where it leaves
-/// a section out
-fn theme(file: &str, text: &str) -> Result<(Roles, Roles), String> {
+/// a section out; the inks of each, the dark's in the order of the light's
+fn theme(file: &str, text: &str) -> Result<(Section, Section), String> {
     let t: toml::Table = text.parse().map_err(|e| format!("{file}: {e}"))?;
     let d: toml::Table = DEFAULT.parse().expect("default.toml");
     for key in t.keys() {
@@ -141,7 +181,19 @@ fn theme(file: &str, text: &str) -> Result<(Roles, Roles), String> {
         Some(_) => Err(format!("{file}: {name}: a section, [{name}]")),
         None => section(d[name].as_table().unwrap(), name),
     };
-    Ok((get("light")?, get("dark")?))
+    let ((light, li), (dark, di)) = (get("light")?, get("dark")?);
+    // the same names: the dark's in the light's order
+    let mut dk = Vec::new();
+    for (n, _) in &li {
+        match di.iter().find(|d| &d.0 == n) {
+            Some(d) => dk.push(d.clone()),
+            None => return Err(format!("{file}: [dark.inks]: {n} missing; the same inks as [light.inks]")),
+        }
+    }
+    if let Some(d) = di.iter().find(|d| !li.iter().any(|l| l.0 == d.0)) {
+        return Err(format!("{file}: [light.inks]: {} missing; the same inks as [dark.inks]", d.0));
+    }
+    Ok(((light, li), (dark, dk)))
 }
 
 fn luma(rgb: u32) -> i64 {
@@ -269,17 +321,74 @@ fn emit(out: &mut String, name: &str, doc: &str, c: &[[u32; 4]; 16]) {
     out.push_str("];\n");
 }
 
-/// the Rust file: a header, the four cluts
-fn rust(stem: &str, command: &str, light: &Roles, dark: &Roles) -> String {
+/// The entries of the inks: each ink full, two thirds, a third, over the
+/// content background, each rounded by native.
+fn ink_entries(r: &Roles, k: &Inks, native: fn(u32, u32, u32) -> u32) -> Vec<u32> {
+    k.iter().flat_map(|&(_, c)| [3, 2, 1].map(|t| native(c, r[CONTENT].1, t))).collect()
+}
+
+fn emit_inks(out: &mut String, name: &str, doc: &str, e: &[u32]) {
+    out.push_str(&format!("/// {doc}\npub const {name}: [u16; {}] = [", e.len()));
+    for (i, c) in e.iter().enumerate() {
+        out.push_str(if i % 3 == 0 { "\n    " } else { " " });
+        out.push_str(&format!("0x{c:04x},"));
+    }
+    out.push_str(if e.is_empty() { "];\n" } else { "\n];\n" });
+}
+
+/// the Rust file: a header, the four cluts, the inks, the twelve cluts
+/// placed (place!), the theme's type
+fn rust(stem: &str, command: &str, (light, li): &Section, (dark, di): &Section) -> String {
     let mut out = format!(
         "// {stem}: generated by minimal-ui-theme, the cluts of a theme for minimal-ui.\n\
          // command: minimal-ui-theme {command}\n\
-         // Not to be edited: the colours are in the TOML file.\n"
+         // Not to be edited: the colours are in the TOML file. A module of the\n\
+         // application, its type named in App: `type Theme = theme::Theme;`.\n\
+         use minimal_ui::Clut;\n"
     );
     emit(&mut out, "LIGHT_444", "The light theme in RGB444.", &clut(light, native));
     emit(&mut out, "DARK_444", "The dark theme in RGB444.", &clut(dark, native));
     emit(&mut out, "LIGHT_565", "The light theme in RGB565.", &clut(light, native_565));
     emit(&mut out, "DARK_565", "The dark theme in RGB565.", &clut(dark, native_565));
+    emit_inks(&mut out, "LIGHT_INKS_444", "The inks of the light theme in RGB444: each full, 2/3, 1/3.", &ink_entries(light, li, native));
+    emit_inks(&mut out, "DARK_INKS_444", "The inks of the dark theme in RGB444.", &ink_entries(dark, di, native));
+    emit_inks(&mut out, "LIGHT_INKS_565", "The inks of the light theme in RGB565.", &ink_entries(light, li, native_565));
+    emit_inks(&mut out, "DARK_INKS_565", "The inks of the dark theme in RGB565.", &ink_entries(dark, di, native_565));
+    let n8 = 64 + 3 * li.len();
+    // the alignment of the CLUT of 8 bpp: its size in bytes rounded up (place!)
+    let a8 = match 2 * n8 {
+        n if n > 256 => 512,
+        n if n > 128 => 256,
+        _ => 128,
+    };
+    let fc = [("444", "LIGHT"), ("444", "DARK"), ("565", "LIGHT"), ("565", "DARK")];
+    for (f, c) in fc {
+        out.push_str(&format!("minimal_ui::place!(PLACED_{c}_{f}, {c}_{f});\n"));
+    }
+    for (f, c) in fc {
+        out.push_str(&format!("minimal_ui::place!(PLACED_{c}_4BPP_{f}, 64, [u16; 16], minimal_ui::clut::clut_4(&{c}_{f}));\n"));
+    }
+    for (f, c) in fc {
+        out.push_str(&format!(
+            "minimal_ui::place!(PLACED_{c}_8BPP_{f}, {a8}, [u16; {n8}], minimal_ui::clut::clut_8_with::<{n8}>(&{c}_{f}, &{c}_INKS_{f}));\n"
+        ));
+    }
+    out.push_str("/// The theme, for `App`: its cluts at 2, 4 and 8 bpp.\npub struct Theme;\n\nimpl minimal_ui::Theme for Theme {\n");
+    for (f, c) in fc {
+        out.push_str(&format!("    const {c}_{f}: &'static Clut = &PLACED_{c}_{f}.0;\n"));
+    }
+    for (f, c) in fc {
+        out.push_str(&format!("    const {c}_4BPP_{f}: &'static [u16; 16] = &PLACED_{c}_4BPP_{f}.0;\n"));
+    }
+    for (f, c) in fc {
+        out.push_str(&format!("    const {c}_8BPP_{f}: &'static [u16] = &PLACED_{c}_8BPP_{f}.0;\n"));
+    }
+    out.push_str("}\n");
+    out.push_str("/// The inks by name: the number of each (minimal_ui::ink()).\npub mod inks {");
+    for (i, (n, _)) in li.iter().enumerate() {
+        out.push_str(&format!("\n    pub const {}: u8 = {i};", n.to_uppercase()));
+    }
+    out.push_str(if li.is_empty() { "}\n" } else { "\n}\n" });
     out
 }
 
@@ -310,7 +419,7 @@ fn main() {
     let input = input.unwrap_or_else(|| die(USAGE));
     let text = std::fs::read_to_string(&input).unwrap_or_else(|e| die(&format!("{input}: {e}")));
     let (light, dark) = theme(&input, &text).unwrap_or_else(|e| die(&e));
-    for w in warnings("light", &light).iter().chain(&warnings("dark", &dark)) {
+    for w in warnings("light", &light.0).iter().chain(&warnings("dark", &dark.0)) {
         eprintln!("minimal-ui-theme: warning: {input}: {w}");
     }
     let name = file_name(&input);
@@ -333,7 +442,7 @@ mod tests {
 
     #[test]
     fn the_default_without_warnings() {
-        let (light, dark) = theme("default.toml", DEFAULT).unwrap();
+        let ((light, _), (dark, _)) = theme("default.toml", DEFAULT).unwrap();
         assert_eq!(warnings("light", &light), Vec::<String>::new());
         assert_eq!(warnings("dark", &dark), Vec::<String>::new());
     }
@@ -346,9 +455,9 @@ mod tests {
 
     #[test]
     fn corners_derived_unless_given() {
-        let (light, _) = theme("t", &format!("[light]\n{ROLE_LINES}")).unwrap();
+        let ((light, _), _) = theme("t", &format!("[light]\n{ROLE_LINES}")).unwrap();
         assert_eq!(light[INVERTED_CORNER], (0x0077EE, 0xF5F5F5));
-        let (light, _) = theme("t", &format!("[light]\n{ROLE_LINES}focus_corner = [\"#FF0000\", \"#00FF00\"]\n")).unwrap();
+        let ((light, _), _) = theme("t", &format!("[light]\n{ROLE_LINES}focus_corner = [\"#FF0000\", \"#00FF00\"]\n")).unwrap();
         assert_eq!(light[INVERTED_CORNER], (0xFF0000, 0x00FF00));
     }
 
@@ -368,7 +477,7 @@ mod tests {
     #[test]
     fn a_warning_below_the_threshold() {
         let low = ROLE_LINES.replace("[\"#000000\", \"#AACCFF\"]", "[\"#000000\", \"#0077EE\"]");
-        let (light, _) = theme("t", &format!("[light]\n{low}")).unwrap();
+        let ((light, _), _) = theme("t", &format!("[light]\n{low}")).unwrap();
         let w = warnings("light", &light);
         assert!(w.iter().any(|w| w.contains("focus against edit")), "{w:?}");
     }
@@ -376,19 +485,57 @@ mod tests {
     #[test]
     fn a_track_the_colour_of_the_screen() {
         let track = ROLE_LINES.replace("slider = [\"#000000\", \"#CCCCCC\"]", "slider = [\"#000000\", \"#F5F5F5\"]");
-        let (light, _) = theme("t", &format!("[light]\n{track}")).unwrap();
+        let ((light, _), _) = theme("t", &format!("[light]\n{track}")).unwrap();
         let w = warnings("light", &light);
         assert!(w.iter().any(|w| w.contains("the track against the screen")), "{w:?}");
     }
 
     #[test]
+    fn inks_in_the_order_of_the_file() {
+        let inks = "[light.inks]\ntrace = \"#D02020\"\nmarker = \"#208020\"\n";
+        let dark = "[dark.inks]\nmarker = \"#60D060\"\ntrace = \"#FF6060\"\n";
+        let text = format!("[light]\n{ROLE_LINES}{inks}[dark]\n{ROLE_LINES}{dark}");
+        let ((light, li), (_, di)) = theme("t", &text).unwrap();
+        assert_eq!(li, vec![("trace".to_string(), 0xD02020), ("marker".to_string(), 0x208020)]);
+        // the dark's in the light's order
+        assert_eq!(di, vec![("trace".to_string(), 0xFF6060), ("marker".to_string(), 0x60D060)]);
+        // full, 2/3, 1/3 over the content background
+        let e = ink_entries(&light, &li, native);
+        assert_eq!(e.len(), 6);
+        assert_eq!(e[0], native(0xD02020, 0xF5F5F5, 3));
+        assert_eq!(e[1], native(0xD02020, 0xF5F5F5, 2));
+        assert_eq!(e[2], native(0xD02020, 0xF5F5F5, 1));
+        let rs = rust("t", "t.toml", &theme("t", &text).unwrap().0, &theme("t", &text).unwrap().1);
+        assert!(rs.contains("pub const TRACE: u8 = 0;") && rs.contains("pub const MARKER: u8 = 1;"), "{rs}");
+        assert!(rs.contains("pub const LIGHT_INKS_565: [u16; 6]"));
+    }
+
+    #[test]
+    fn no_inks() {
+        let rs = rust("d", "d.toml", &theme("d", DEFAULT).unwrap().0, &theme("d", DEFAULT).unwrap().1);
+        assert!(rs.contains("pub const LIGHT_INKS_444: [u16; 0] = [];"), "{rs}");
+        assert!(rs.contains("pub mod inks {}"));
+    }
+
+    #[test]
+    fn errors_of_the_inks() {
+        let l = |inks: &str| format!("[light]\n{ROLE_LINES}[light.inks]\n{inks}[dark]\n{ROLE_LINES}[dark.inks]\ntrace = \"#FF6060\"\n");
+        assert!(theme("t", &l("trace = \"#D02020\"\nmarker = \"#208020\"\n")).unwrap_err().contains("marker missing"));
+        assert!(theme("t", &l("")).unwrap_err().contains("[light.inks]: trace missing"));
+        assert!(theme("t", &l("Trace = \"#D02020\"\n")).unwrap_err().contains("a name of lower-case letters"));
+        assert!(theme("t", &l("trace = \"red\"\n")).unwrap_err().contains("not a colour"));
+        let many: String = (0..65).map(|i| format!("i{i} = \"#000000\"\n")).collect();
+        assert!(theme("t", &l(&many)).unwrap_err().contains("at most 64"));
+    }
+
+    #[test]
     fn a_corner_that_breaks_the_join() {
-        let (light, _) = theme("t", &format!("[light]\n{ROLE_LINES}focus_corner = [\"#FF0000\", \"#00FF00\"]\n")).unwrap();
+        let ((light, _), _) = theme("t", &format!("[light]\n{ROLE_LINES}focus_corner = [\"#FF0000\", \"#00FF00\"]\n")).unwrap();
         let w = warnings("light", &light);
         assert!(w.iter().any(|w| w.contains("focus_corner: the inside #FF0000 not the bar's #0077EE")), "{w:?}");
         assert!(w.iter().any(|w| w.contains("focus_corner: the outside #00FF00 not the screen's #F5F5F5")), "{w:?}");
         // a difference the panel does not show: no warning
-        let (light, _) = theme("t", &format!("[light]\n{ROLE_LINES}focus_corner = [\"#0077EF\", \"#F5F5F5\"]\n")).unwrap();
+        let ((light, _), _) = theme("t", &format!("[light]\n{ROLE_LINES}focus_corner = [\"#0077EF\", \"#F5F5F5\"]\n")).unwrap();
         assert!(!warnings("light", &light).iter().any(|w| w.contains("focus_corner")));
     }
 }

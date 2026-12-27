@@ -1,0 +1,7 @@
+dial: ring r 120 w 16: drawn 866 us, painted 3474 us, the screen sent 23597 us; SPI 40 MHz RGB565; touch every 10 ms; the finger's angle
+touch: Cst816D
+touch read: 861 us
+slow, 2°: 270 updates; us min/mean/max: total 196/283/772, paint 39/88/288, expand+send 140/195/484; pixels 190/293/361
+fast, 12°: 44 updates; us min/mean/max: total 515/684/807, paint 74/210/255, expand+send 347/474/568; pixels 600/877/1089
+values, 2.7°: 200 updates; us min/mean/max: total 226/341/430, paint 33/106/141, expand+send 159/234/290; pixels 228/375/484
+jumps, 270°: 10 updates; us min/mean/max: total 11478/13146/14817, paint 1365/3033/4702, expand+send 10112/10112/10115; pixels 19623/19623/19623

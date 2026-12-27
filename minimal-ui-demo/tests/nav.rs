@@ -38,7 +38,7 @@ fn menu<A: App>(ui: &'static Ui<A>, state: &mut A) -> Menu<'static, A, SpiBus<'s
         bitmap: Box::leak(vec![0u8; buffer_len(240, 30)].into_boxed_slice()),
         map: Box::leak(vec![0u8; map_len(240, 30)].into_boxed_slice()),
     };
-    let mut m = Menu::new(&SCREEN, display, mem, ui);
+    let mut m: Menu<'_, _, _, _, 2> = Menu::new(&SCREEN, display, mem, ui);
     m.update(Event::Refresh, state).unwrap();
     m
 }
@@ -187,10 +187,10 @@ mod numbers {
     pub enum N {
         V,
     }
-    #[derive(Clone, Copy)]
+    #[derive(Clone, Copy, PartialEq)]
     pub enum Never {}
     pub struct S {
-        pub v: u8,
+        pub v: i16,
     }
     impl App for S {
         type Page = P;
@@ -200,9 +200,11 @@ mod numbers {
         type Txt = Never;
         type Level = Never;
         type List = Never;
-        type Exit = ();
+        type Exit = Never;
+        type Picture = Never;
+        type Theme = minimal_ui::DefaultTheme;
         const EDIT: Edit = Edit::UpDown;
-        fn num(&mut self, _: N) -> &mut u8 {
+        fn num(&mut self, _: N) -> &mut i16 {
             &mut self.v
         }
     }
@@ -211,7 +213,7 @@ mod numbers {
             id: P::A,
             items: &[
                 Item::Label { x: 8, y: 40, text: "NUMBER" },
-                Item::Number { x: 150, y: 72, id: N::V, min: -50, max: 50, format: minimal_ui::Format::Signed },
+                Item::Number { x: 150, y: 72, id: N::V, min: -50, max: 50, step: 1, wrap: true, format: minimal_ui::Format::Decimal },
             ],
         }],
         font: Font(&fonts::NOTO_SC_24),
@@ -220,13 +222,13 @@ mod numbers {
         line_tile_rows: 4,
     };
 
-    fn stepped(start: i8, events: &[Event]) -> i8 {
-        let mut s = S { v: start as u8 };
+    fn stepped(start: i16, events: &[Event]) -> i16 {
+        let mut s = S { v: start };
         let mut m = menu(&UI, &mut s);
         for &e in events {
             m.update(e, &mut s).unwrap();
         }
-        s.v as i8
+        s.v
     }
 
     pub static CHAR_UI: Ui<S> = Ui {
@@ -238,12 +240,12 @@ mod numbers {
     };
 
     fn chars(start: u8, events: &[Event]) -> u8 {
-        let mut s = S { v: start };
+        let mut s = S { v: start as i16 };
         let mut m = menu(&CHAR_UI, &mut s);
         for &e in events {
             m.update(e, &mut s).unwrap();
         }
-        s.v
+        s.v as u8
     }
 
     // Edit::UpDown: the edit mode

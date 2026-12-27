@@ -50,5 +50,5 @@ fn main() {
         std::fs::create_dir_all(d).unwrap();
     }
     let mut state = Demo { language: 0, backlight: true, sleep: false, brightness: 8, speed: 1, stop_bits: 0, status: [5, 3, 3, 1, 0], vram: MUI_2BPP_VRAM };
-    print!("{}", minimal_ui::sim::preview(&SCREEN, &UI_EN, &mut state, &line, dir.as_deref()));
+    print!("{}", minimal_ui::sim::preview::<_, 2, 240>(&SCREEN, &UI_EN, &mut state, &line, dir.as_deref()));
 }

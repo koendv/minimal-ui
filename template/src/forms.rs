@@ -24,7 +24,7 @@ enum Level {
     Battery,
 }
 /// a kind of value the forms do not use: an empty enum
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, PartialEq)]
 enum None_ {}
 
 /// the state of the application
@@ -48,7 +48,9 @@ impl App for State {
     type Txt = None_;
     type Level = Level;
     type List = None_;
-    type Exit = ();
+    type Exit = None_;
+    type Picture = None_;
+    type Theme = minimal_ui::DefaultTheme;
     const EDIT: Edit = Edit::UpDown;
 
     // one method per kind the forms use

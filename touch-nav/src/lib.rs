@@ -38,12 +38,21 @@
 //! Two changes from `touch_nav.c`: the long press gives nothing (there it
 //! gives BACK), and the back swipe is new.
 //!
+//! Or the wheel ([`TouchWheel`], wheel.rs): the panel of any shape as a
+//! click wheel, circling, a tap and a back swipe through the centre. The
+//! drags or the wheel: the application's choice at compile time, by the
+//! type it names, `TouchNav` with a `Config` or `TouchWheel` with a
+//! `Geometry`; only the one named is linked.
+//!
 //! Integer maths only: compares, adds, subtracts and shifts; no multiply,
 //! no divide (CH32V003, RV32EC). Time: a free-running 16-bit millisecond
 //! counter, wrap-safe. Feed a sample every 20–40 ms while touched, and one
 //! on release; coordinates in display pixels.
 
 #![no_std]
+
+mod wheel;
+pub use wheel::{DEG, FULL, Geometry, TouchWheel, gain, polar, steps};
 
 /// A navigation event.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]

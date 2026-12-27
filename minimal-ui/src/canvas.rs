@@ -50,6 +50,14 @@ impl<'a> Canvas<'a> {
         (y - self.buf_tile_row as i32 * 8) as usize * self.screen.stride_bytes()
     }
 
+    /// The bitmap's bytes of tile row `tile_row`, one of the bitmap's: its 8
+    /// pixel rows, the frame of a picture at 2 bpp.
+    pub fn tile_row(&mut self, tile_row: u16) -> &mut [u8] {
+        let a = self.row_start(tile_row as i32 * 8);
+        let n = 8 * self.screen.stride_bytes();
+        &mut self.buf[a..a + n]
+    }
+
     /// The tile rows of the pass set to 0.
     pub fn clear_pass(&mut self) {
         let (y0, y1) = self.pass_pixel_rows();
@@ -57,17 +65,26 @@ impl<'a> Canvas<'a> {
         self.buf[a..b].fill(0);
     }
 
-    /// A pixel of level 0..3, clipped; it keeps the larger level.
-    pub fn pixel_level(&mut self, x: i32, y: i32, level: u8) {
-        let (y0, y1) = self.pass_pixel_rows();
-        if level == 0 || x < 0 || x >= self.screen.width_px as i32 || y < y0 || y >= y1 {
-            return;
-        }
-        let level = level.min(3);
-        let p = self.row_start(y) + (x >> 2) as usize;
+    /// Pixel x of the pixel row that starts at byte `row`, at level 0..3; it
+    /// keeps the larger level. Not clipped.
+    fn raise(&mut self, row: usize, x: i32, level: u8) {
+        let p = row + (x >> 2) as usize;
         let sh = 6 - 2 * (x & 3);
         if (self.buf[p] >> sh) & 3 < level {
             self.buf[p] = (self.buf[p] & !(3 << sh)) | level << sh;
+        }
+    }
+
+    /// The pixels of a box at level 0..3, clipped; each keeps the larger
+    /// level.
+    pub fn box_level(&mut self, x: i32, y: i32, w: i32, h: i32, level: u8) {
+        let (p0, p1) = self.pass_pixel_rows();
+        let (x0, x1) = (x.max(0), (x + w).min(self.screen.width_px as i32));
+        for yy in y.max(p0)..(y + h).min(p1) {
+            let row = self.row_start(yy);
+            for xx in x0..x1 {
+                self.raise(row, xx, level);
+            }
         }
     }
 
@@ -151,13 +168,17 @@ impl<'a> Canvas<'a> {
     }
 
     /// An 8x8 glyph of 2 bpp levels in tile (tx, ty), 16 bytes, rows of 8
-    /// pixels: a corner.
+    /// pixels: a corner. Nothing outside the pass.
     pub fn draw_tile_glyph(&mut self, tx: i32, ty: i32, px: &[u8; 16]) {
+        if self.map_tile(tx, ty).is_none() {
+            return;
+        }
         for i in 0..8 {
+            let row = self.row_start(ty * 8 + i as i32);
             for j in 0..8 {
                 let k = i * 8 + j;
                 let v = (px[k >> 2] >> (6 - 2 * (k & 3))) & 3;
-                self.pixel_level(tx * 8 + j as i32, ty * 8 + i as i32, v);
+                self.raise(row, tx * 8 + j as i32, v);
             }
         }
     }

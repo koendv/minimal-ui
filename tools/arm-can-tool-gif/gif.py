@@ -4,9 +4,10 @@
 
 """The frames of main.rs (NNN-MS.pnm) as an animated GIF, looping; the
 panel's rounded corners (radius 45, the at32f405-app's 240 x 280) made
-transparent, as the panel shows them. Needs Pillow.
+transparent, as the panel shows them; another radius as a third argument
+(120 on 240 x 240: the round GC9A01, all outside the circle). Needs Pillow.
 
-    python3 gif.py frames ../../docs/arm-can-tool-menu.gif
+    python3 gif.py frames ../../docs/arm-can-tool-menu.gif [RADIUS]
 """
 
 import glob
@@ -18,18 +19,19 @@ from PIL import Image
 RADIUS = 45
 
 
-def hidden(x, y, w, h):
+def hidden(x, y, w, h, r):
     dx, dy = min(x, w - 1 - x), min(y, h - 1 - y)
-    return dx < RADIUS and dy < RADIUS and (RADIUS - dx - 0.5) ** 2 + (RADIUS - dy - 0.5) ** 2 > RADIUS ** 2
+    return dx < r and dy < r and (r - dx - 0.5) ** 2 + (r - dy - 0.5) ** 2 > r ** 2
 
 
 def main():
     src, out = sys.argv[1], sys.argv[2]
+    radius = int(sys.argv[3]) if len(sys.argv) > 3 else RADIUS
     files = sorted(glob.glob(os.path.join(src, "*.pnm")))
     rgbs = [Image.open(f).convert("RGB") for f in files]
     times = [int(os.path.basename(f).split("-")[1].split(".")[0]) for f in files]
     w, h = rgbs[0].size
-    mask = [(x, y) for y in range(h) for x in range(w) if hidden(x, y, w, h)]
+    mask = [(x, y) for y in range(h) for x in range(w) if hidden(x, y, w, h, radius)]
     # one palette for all frames: 255 colours of them all, index 255 the
     # transparent corners
     strip = Image.new("RGB", (w, h * len(rgbs)))

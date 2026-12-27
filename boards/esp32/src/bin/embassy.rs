@@ -115,7 +115,7 @@ async fn ui(mut display: Display, bitmap: &'static mut [u8], map: &'static mut [
     let vram = (size_of_val(bitmap) + size_of_val(map) + 2 * CHUNK_ROWS * dma_bus::ROW) as u32;
     let mem = Memory { bitmap, map };
     let mut state = Demo { language: 0, backlight: true, sleep: false, brightness: 8, speed: 1, stop_bits: 0, status: [5, 3, 3, 1, 0], vram };
-    let mut menu = Menu::new(&SCREEN, display, mem, &UI_EN);
+    let mut menu: Menu<'_, _, _, _, 2> = Menu::new(&SCREEN, display, mem, &UI_EN);
     let mut shown = 0;
     let mut n = 0u32;
     let mut dark = false;

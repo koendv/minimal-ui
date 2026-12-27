@@ -11,6 +11,15 @@
 //! 30; 280 x 240 (35 tile columns: requests from a high nibble) in RGB444
 //! with 2 and 30.
 //!
+//! At 4 and 8 bpp, for clut_dma's 4 and 8 bpp modes: the requests of
+//! IndexRequest, the bytes of expand_index(), the same keys. 240 x 240 in
+//! RGB444 with strips of 8 pixel rows (two, ping-pong) and of 16 (one), in
+//! RGB565 with 8; 280 x 240 in RGB444 with 8. The format: FORMAT (1:0),
+//! NO_MAP (3), the depth in 5:4 (1 2 bpp, 2 4 bpp, 3 8 bpp), as clut-dma's
+//! testbench; the column tile_cols the width in tiles, the stride
+//! tile_cols x BPP bytes (the whole width, the rows packed); the map not
+//! used, its address 0.
+//!
 //! Per batch, a directory DIR/batchNN: mem.hex, a memory image of 64 KiB
 //! (the cluts at multiples of 128 from 0, then per request a copy of the
 //! bitmap and the map lent at its start); tests.txt, the requests in the
@@ -18,8 +27,10 @@
 //! format of tb/ref.c. DIR/requests.txt names each request.
 //!
 //! cargo run -p minimal-ui-demo --features clut-dma --example rtl_requests -- DIR
-//! then in each batch directory the testbench of clut-dma with BPP2
+//! then in each batch directory the testbench of clut-dma
 //! (docs/measuring.md, clut_dma's RTL): out.txt the same as expected.txt.
+//! The 4 and 8 bpp requests in batches of their own, DIR/bpp4/batchNN and
+//! DIR/bpp8/batchNN, the 2 bpp ones in DIR/batchNN as before.
 
 #![allow(dead_code)] // the demo has two user interfaces; the requests of one
 
@@ -29,6 +40,7 @@ mod fonts {
 }
 
 use minimal_ui::screen::{buffer_len, map_len, tx_len, Screen};
+use minimal_ui::display::{IndexRequest, expand_index};
 use minimal_ui::{Action, App, Bus, Display, Edit, Event, Font, Form, Item, Memory, Menu, Panel, PixelFormat, Request, Rgb444, Rgb565, Ui, Width};
 use std::cell::RefCell;
 use std::fmt::Write as _;
@@ -103,7 +115,35 @@ impl Bus for Rec {
         });
         Ok(())
     }
+    fn start_index<F: PixelFormat, const BPP: u32>(&mut self, r: &IndexRequest<BPP>) -> Result<(), Self::Error> {
+        // the strip's rows, read as the engine reads them
+        let bitmap = r.bitmap[..r.stride as usize * r.height as usize].to_vec();
+        let clut: Vec<u8> = r.clut.iter().flat_map(|c| c.to_le_bytes()).collect();
+        self.sent.clear();
+        expand_index::<Self, F, BPP>(self, r)?;
+        self.reqs.borrow_mut().push(Req {
+            fmt: self.fmt,
+            what: self.what.borrow().clone(),
+            bitmap,
+            map: Vec::new(),
+            fb_off: 0,
+            map_off: 0,
+            nibble: 0,
+            w: r.width,
+            h: r.height,
+            clut,
+            soft: std::mem::take(&mut self.sent),
+            cols: self.cols,
+        });
+        Ok(())
+    }
 }
+
+/// The demo's keys
+const EVENTS: [Event; 19] = {
+    use Event::*;
+    [Refresh, Next, Next, Prev, Select, Next, Select, Up, Down, Status, Dark, Next, Prev, Light, Home, Next, Next, Next, Select]
+};
 
 fn run<F: PixelFormat + Default>(s: &'static Screen, fmt: u32, buf_rows: u16, reqs: &Rc<RefCell<Vec<Req>>>) {
     let mut bitmap = vec![0u8; buffer_len(s.width_px, buf_rows)];
@@ -121,16 +161,50 @@ fn run<F: PixelFormat + Default>(s: &'static Screen, fmt: u32, buf_rows: u16, re
     let display = Display::new(bus, Panel::P240X280, F::default());
     let mem = Memory { bitmap: &mut bitmap, map: &mut map };
     let mut state = Demo { language: 0, backlight: true, sleep: false, brightness: 8, speed: 1, stop_bits: 0, status: [5, 3, 3, 1, 0], vram: MUI_2BPP_VRAM };
-    let mut menu = Menu::new(s, display, mem, &UI_EN);
-    use Event::*;
-    let events = [Refresh, Next, Next, Prev, Select, Next, Select, Up, Down, Status, Dark, Next, Prev, Light, Home, Next, Next, Next, Select];
-    for (n, ev) in events.into_iter().enumerate() {
-        if let Status = ev {
+    let mut menu: Menu<'_, _, _, _, 2> = Menu::new(s, display, mem, &UI_EN);
+    for (n, ev) in EVENTS.into_iter().enumerate() {
+        if let Event::Status = ev {
             state.status = [1, 2, 0, 1, 1];
         }
         *what.borrow_mut() = format!("{} wide, fmt {fmt:#x} bitmap", s.width_px) + &format!(" {buf_rows} tile rows, update {n} {ev:?}");
         menu.update(ev, &mut state).unwrap();
     }
+}
+
+/// The demo at BPP, W pixels wide, in strips of H pixel rows; two strips
+/// (ping-pong) or one.
+fn run_index<F: PixelFormat + Default, const BPP: u32, const W: usize, const H: usize>(s: &'static Screen, fmt: u32, strips: usize, reqs: &Rc<RefCell<Vec<Req>>>) {
+    let what = Rc::new(RefCell::new(String::new()));
+    let bus = Rec {
+        tx: vec![0; tx_len::<F>(s.width_px)],
+        cols: s.tile_cols() as usize,
+        sent: Vec::new(),
+        lent: ((core::ptr::null(), 0), (core::ptr::null(), 0)),
+        fmt,
+        what: what.clone(),
+        reqs: reqs.clone(),
+    };
+    let display = Display::new(bus, Panel::P240X280, F::default());
+    let mut bitmap = vec![0u8; strips * Menu::<Demo, Rec, F, BPP, W, H>::STRIP];
+    let mem = Memory { bitmap: &mut bitmap, map: &mut [] };
+    let mut state = Demo { language: 0, backlight: true, sleep: false, brightness: 8, speed: 1, stop_bits: 0, status: [5, 3, 3, 1, 0], vram: MUI_2BPP_VRAM };
+    let mut menu: Menu<'_, _, _, _, BPP, W, H> = Menu::new(s, display, mem, &UI_EN);
+    for (n, ev) in EVENTS.into_iter().enumerate() {
+        if let Event::Status = ev {
+            state.status = [1, 2, 0, 1, 1];
+        }
+        *what.borrow_mut() = format!("{W} wide, fmt {fmt:#x}, {strips} strips of {H} rows, update {n} {ev:?}");
+        menu.update(ev, &mut state).unwrap();
+    }
+}
+
+/// The requests at one depth: 240 wide in RGB444, strips of 8 (two) and
+/// 16 (one); in RGB565, 8; 280 wide in RGB444, 8. FORMAT 1 RGB444, 0 RGB565.
+fn runs_index<const BPP: u32>(fmt: u32, reqs: &Rc<RefCell<Vec<Req>>>) {
+    run_index::<Rgb444, BPP, 240, 8>(&SCREEN, fmt | 1, 2, reqs);
+    run_index::<Rgb444, BPP, 240, 16>(&SCREEN, fmt | 1, 1, reqs);
+    run_index::<Rgb565, BPP, 240, 8>(&SCREEN, fmt, 2, reqs);
+    run_index::<Rgb444, BPP, 280, 8>(&WIDE, fmt | 1, 2, reqs);
 }
 
 fn main() {
@@ -145,9 +219,22 @@ fn main() {
     for rows in [2, 30] {
         run::<Rgb444>(&WIDE, 0x11, rows, &reqs);
     }
-    let reqs = reqs.take();
-    // batches of one memory image of 64 KiB: the cluts from 0, then per
-    // request a copy of the bitmap and the map lent at its start
+    write(&dir, &reqs.take());
+    // NO_MAP 0x08, the depth in 5:4: 4 bpp 0x20, 8 bpp 0x30, as clut-dma's testbench
+    for (bpp, name) in [(4, "bpp4"), (8, "bpp8")] {
+        let reqs = Rc::new(RefCell::new(Vec::new()));
+        if bpp == 4 {
+            runs_index::<4>(0x28, &reqs);
+        } else {
+            runs_index::<8>(0x38, &reqs);
+        }
+        write(&dir.join(name), &reqs.take());
+    }
+}
+
+/// The requests in batches of one memory image of 64 KiB: the cluts from 0,
+/// then per request a copy of the bitmap and the map lent at its start.
+fn write(dir: &std::path::Path, reqs: &[Req]) {
     let mut batch = 0;
     let mut i = 0;
     let mut log = String::new();
@@ -170,15 +257,16 @@ fn main() {
                     cluts.len() - 1
                 }
             };
-            assert!(c < 8);
-            mem[c * 128..c * 128 + 128].copy_from_slice(&r.clut);
+            assert!(c < 8 && r.clut.len() <= 128);
+            mem[c * 128..c * 128 + r.clut.len()].copy_from_slice(&r.clut);
             let fb = at;
             mem[fb..fb + r.bitmap.len()].copy_from_slice(&r.bitmap);
             let mp = fb + (r.bitmap.len() + 3) / 4 * 4;
             mem[mp..mp + r.map.len()].copy_from_slice(&r.map);
             at = (mp + r.map.len() + 3) / 4 * 4;
             let cols = r.cols;
-            writeln!(tests, "{:x} {:x} {:x} {:x} {:x} {:x} {:x} {:x}", r.fmt, cols, r.nibble, r.w, r.h, fb + r.fb_off, mp + r.map_off, c * 128).unwrap();
+            let map_at = if r.map.is_empty() { 0 } else { mp + r.map_off };
+            writeln!(tests, "{:x} {:x} {:x} {:x} {:x} {:x} {:x} {:x}", r.fmt, cols, r.nibble, r.w, r.h, fb + r.fb_off, map_at, c * 128).unwrap();
             writeln!(expected, "# {} {} {} {} {} {}", t, r.fmt, cols, r.nibble, r.w, r.h).unwrap();
             for b in &r.soft {
                 writeln!(expected, "{b:02x}").unwrap();
@@ -199,5 +287,5 @@ fn main() {
         batch += 1;
     }
     std::fs::write(dir.join("requests.txt"), log).unwrap();
-    println!("{} requests in {} batches", reqs.len(), batch);
+    println!("{}: {} requests in {} batches", dir.display(), reqs.len(), batch);
 }

@@ -284,7 +284,7 @@ fn run<B: Bus>(bus: B, mem: Memory, mut uart: Uart<'_, esp_hal::Blocking>, vram:
     display.init(ST7789_ADAFRUIT, &mut d).unwrap();
     display.on(&mut d).unwrap();
     let mut state = Demo { language: 0, backlight: true, sleep: false, brightness: 8, speed: 1, stop_bits: 0, status: [5, 3, 3, 1, 0], vram };
-    let mut menu = Menu::new(&SCREEN, display, mem, &UI_EN);
+    let mut menu: Menu<'_, _, _, _, 2> = Menu::new(&SCREEN, display, mem, &UI_EN);
     if cfg!(feature = "stack") {
         MENU_BASE.store(sp_here(), core::sync::atomic::Ordering::Relaxed);
         println!("menu: Menu {} bytes", core::mem::size_of_val(&menu));
@@ -404,7 +404,7 @@ fn bench() {
         }
         t
     }
-    static FLASH: [[u8; 24]; 16] = flash_table(&minimal_ui::theme::LIGHT_444);
+    static FLASH: [[u8; 24]; 16] = flash_table(&minimal_ui::default_theme::LIGHT_444);
     #[inline(never)]
     fn expand_flash(row: &[u8], map: &[u8], table: &[[u8; 24]; 16], tr: u16, out: &mut [u8]) -> usize {
         let mut pos = 0;
@@ -424,7 +424,7 @@ fn bench() {
     }
 
     for round in 0..2 {
-        let clut = black_box(&minimal_ui::theme::LIGHT_444);
+        let clut = black_box(&minimal_ui::default_theme::LIGHT_444);
         let t = Instant::now();
         for tr in 0..30u16 {
             for r in 0..8 {

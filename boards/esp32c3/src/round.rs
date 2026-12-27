@@ -33,15 +33,15 @@ enum Sel {
     Speed,
     StopBits,
 }
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, PartialEq)]
 enum Txt {
     Vram,
     Code,
     Response,
     Screen,
 }
-#[derive(Clone, Copy)]
-enum NoList {}
+#[derive(Clone, Copy, PartialEq)]
+enum No {}
 #[derive(Clone, Copy)]
 enum Level {
     Signal,
@@ -56,7 +56,7 @@ struct Demo {
     language: u8,
     backlight: bool,
     sleep: bool,
-    brightness: u8,
+    brightness: i16,
     speed: u8,
     stop_bits: u8,
     /// battery, signal, wifi, bluetooth, warning
@@ -76,8 +76,10 @@ impl App for Demo {
     type Sel = Sel;
     type Txt = Txt;
     type Level = Level;
-    type List = NoList;
-    type Exit = ();
+    type List = No;
+    type Exit = No;
+    type Picture = No;
+    type Theme = minimal_ui::DefaultTheme;
     // as the demo: no edit mode, select and up and down step a value
     const EDIT: Edit = Edit::Select;
 
@@ -87,7 +89,7 @@ impl App for Demo {
             Flag::Sleep => &mut self.sleep,
         }
     }
-    fn num(&mut self, id: Num) -> &mut u8 {
+    fn num(&mut self, id: Num) -> &mut i16 {
         match id {
             Num::Brightness => &mut self.brightness,
         }

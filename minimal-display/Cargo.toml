@@ -1,0 +1,16 @@
+[package]
+name = "minimal-display"
+version = "0.0.0"
+description = "The display layer of minimal-ui, the same at every depth: the bus, the controllers, the panels, the start-up sequences, the pixel formats, clut_dma's request and the software engine"
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+publish = false
+
+[features]
+# the passes to an engine of the board, as clut_dma: Bus::start(), which a
+# board's bus overrides; Display::send_pass() in ping-pong
+clut-dma = []
+
+[dependencies]
+embedded-hal = "1.0"

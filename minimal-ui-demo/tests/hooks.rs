@@ -38,17 +38,17 @@ enum Sel {
     O,
     C,
 }
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, PartialEq)]
 enum Txt {
     T,
 }
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, PartialEq)]
 enum No {}
 
 #[derive(Default)]
 struct State {
     on: bool,
-    n: u8,
+    n: i16,
     o: u8,
     c: u8,
     log: Vec<String>,
@@ -63,12 +63,14 @@ impl App for State {
     type Level = No;
     type List = No;
     type Exit = u8;
+    type Picture = No;
+    type Theme = minimal_ui::DefaultTheme;
     const EDIT: Edit = Edit::UpDown;
 
     fn flag(&mut self, _id: Flag) -> &mut bool {
         &mut self.on
     }
-    fn num(&mut self, _id: Num) -> &mut u8 {
+    fn num(&mut self, _id: Num) -> &mut i16 {
         &mut self.n
     }
     fn sel(&mut self, id: Sel) -> &mut u8 {
@@ -104,7 +106,7 @@ static UI: Ui<State> = Ui {
                 Item::Text { x: 8, y: 40, label: "", id: Txt::T },
                 Item::Button { x: 8, y: 72, text: "Go", action: Action::Goto(Page::Second), width: Width::Full },
                 Item::Check { x: 8, y: 104, id: Flag::On, text: "On" },
-                Item::Number { x: 8, y: 136, id: Num::N, min: 0, max: 2, format: minimal_ui::Format::Unsigned },
+                Item::Number { x: 8, y: 136, id: Num::N, min: 0, max: 2, step: 1, wrap: true, format: minimal_ui::Format::Decimal },
                 Item::Option { x: 8, y: 168, id: Sel::O, width: 96, options: &["a", "b"] },
                 Item::Choose { x: 8, y: 200, id: Sel::C, options: &["x", "y", "z"], page: Page::Pick },
             ],

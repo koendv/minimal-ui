@@ -1,10 +1,12 @@
 // SPDX-License-Identifier: MIT-0
 // Copyright (c) 2026 Koen De Vleeschauwer
 
-//! The Gowin GoRV32 of clut-dma's RISC-V build (fpga/tang_nano_20k_riscv),
-//! 24 MHz: the registers of clut_fabric_ahb (fw/hw.h), UART1, the cycle
-//! counter, the stack. One On-Chip RAM of 32 KiB for the code, the data,
-//! the stack and the display memory: clut_dma reads it over its AHB master.
+//! The Gowin GoRV32 of clut-dma's RISC-V build with fbmem
+//! (fpga/tang_nano_20k_riscv_fbmem), 24 MHz: the registers of clut_fabric,
+//! UART1, the cycle counter, the stack. The On-Chip RAM of 32 KiB for the
+//! code and the constants, only read; fbmem, 32 KiB on the AHB slave port,
+//! for the data, the stack and the display memory, which clut_dma reads
+//! (memory-rv.x).
 
 use core::ptr::{read_volatile, write_volatile};
 
@@ -19,16 +21,15 @@ pub fn wr(a: usize, v: u32) {
     unsafe { write_volatile(a as *mut u32, v) }
 }
 
-// clut_dma, rtl/clut_dma.v, on the AHB slave port: words only (a byte or
-// halfword access is an AHB ERROR)
-pub const DMA_CTRL: usize = 0xE800_0000;
-pub const DMA_STATUS: usize = 0xE800_0004;
-pub const DMA_FB_START: usize = 0xE800_0008;
-pub const DMA_MAP_START: usize = 0xE800_000C;
-pub const DMA_CLUT: usize = 0xE800_0010;
-pub const DMA_LINE_STRIDE: usize = 0xE800_0014;
-pub const DMA_MAP_NIBBLE: usize = 0xE800_0018;
-pub const DMA_SIZE: usize = 0xE800_001C;
+// clut_dma, rtl/clut_dma.v, on APB
+pub const DMA_CTRL: usize = 0xF800_0000;
+pub const DMA_STATUS: usize = 0xF800_0004;
+pub const DMA_FB_START: usize = 0xF800_0008;
+pub const DMA_MAP_START: usize = 0xF800_000C;
+pub const DMA_CLUT: usize = 0xF800_0010;
+pub const DMA_LINE_STRIDE: usize = 0xF800_0014;
+pub const DMA_MAP_NIBBLE: usize = 0xF800_0018;
+pub const DMA_SIZE: usize = 0xF800_001C;
 
 // spi_lcd, fpga/rtl/spi_lcd.v, on APB
 pub const SPI_DATA: usize = 0xF800_0040;
@@ -36,8 +37,8 @@ pub const SPI_CTRL: usize = 0xF800_0044;
 pub const SPI_STATUS: usize = 0xF800_0048;
 pub const SPI_DIV: usize = 0xF800_004C;
 
-/// the memory clut_dma reads: the On-Chip RAM
-pub const ENGINE_MEMORY: core::ops::Range<usize> = 0x4000_0000..0x4000_8000;
+/// the memory clut_dma reads: fbmem
+pub const ENGINE_MEMORY: core::ops::Range<usize> = 0xE800_0000..0xE800_4000;
 
 // UART1: 16550 registers at a stride of 4 from 0x20, to the BL616 USB
 // serial (/dev/ttyUSB1)

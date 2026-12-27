@@ -1,0 +1,26 @@
+# The oscilloscope example and the test of the inks, in a theme of their
+# own with inks (theme/oscilloscope.toml): the theme as an application
+# gives it, theme/oscilloscope.rs a module, its type named in App. cargo
+# test -p minimal-ui-oscilloscope, and with --features clut-dma.
+[package]
+name = "minimal-ui-oscilloscope"
+version = "0.0.0"
+description = "The oscilloscope example of minimal-ui and the test of a theme's inks; not published"
+edition = "2024"
+license = "MIT-0"
+authors = ["Koen De Vleeschauwer"]
+publish = false
+
+[features]
+# the tests through the passes of the feature clut-dma
+clut-dma = ["minimal-ui/clut-dma"]
+# the round layout of scope.rs, 240 x 240 (the Sunton's GC9A01), for the
+# example's pictures; the tests keep the landscape
+round = []
+
+[dependencies]
+minimal-ui = { path = "../../minimal-ui", features = ["sim"] }
+minimal-draw = { path = "../../minimal-draw" }
+
+[dev-dependencies]
+sha2 = "0.11.1"

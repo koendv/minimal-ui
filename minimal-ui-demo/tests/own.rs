@@ -45,7 +45,7 @@ enum Num {}
 enum Sel {
     Parent(usize),
 }
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, PartialEq)]
 enum Txt {}
 #[derive(Clone, Copy)]
 enum Level {}
@@ -63,6 +63,10 @@ struct State {
 
 const NAMES: [&str; 5] = ["alpha", "beta", "gamma", "delta", "omega"];
 
+/// No picture: an empty enum, no picture path kept.
+#[derive(Clone, Copy, PartialEq)]
+enum No {}
+
 impl App for State {
     type Page = Page;
     type Flag = Flag;
@@ -72,6 +76,8 @@ impl App for State {
     type Level = Level;
     type List = List;
     type Exit = u8;
+    type Picture = No;
+    type Theme = minimal_ui::DefaultTheme;
     const EDIT: Edit = Edit::UpDown;
 
     fn sel(&mut self, id: Sel) -> &mut u8 {
@@ -251,7 +257,7 @@ fn own_screens() {
     let mut bitmap = vec![0u8; buffer_len(SCREEN.width_px, SCREEN.tile_rows())];
     let mut map = vec![0u8; map_len(SCREEN.width_px, SCREEN.tile_rows())];
     let mem = Memory { bitmap: &mut bitmap, map: &mut map };
-    let mut menu = Menu::new(&SCREEN, display, mem, &UI);
+    let mut menu: Menu<'_, _, _, _, 2> = Menu::new(&SCREEN, display, mem, &UI);
     let mut st = fresh();
 
     let mut lines = Vec::new();

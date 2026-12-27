@@ -35,8 +35,12 @@ enum Lv {
     A,
     B,
 }
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, PartialEq)]
 enum Never {}
+#[derive(Clone, Copy, PartialEq)]
+enum Pic {
+    P,
+}
 
 struct T;
 impl App for T {
@@ -48,6 +52,8 @@ impl App for T {
     type Level = Lv;
     type List = Never;
     type Exit = ();
+    type Picture = Pic;
+    type Theme = minimal_ui::DefaultTheme;
     const EDIT: Edit = Edit::Select;
 }
 
@@ -84,8 +90,12 @@ macro_rules! forms {
 const fn go(page: Page, y: u16) -> Item<T> {
     Item::Button { x: 8, y, text: "Go", action: Action::Goto(page), width: Width::Full }
 }
+const PICTURE: Item<T> = Item::Picture { x: 0, y: 24, w: 240, h: 216, id: Pic::P };
 const BACK: Item<T> = Item::Button { x: 8, y: 232, text: "Back", action: Action::Back, width: Width::Full };
 const CHOOSE: Item<T> = Item::Choose { x: 8, y: 136, id: Sel::S, options: &["a", "b"], page: Page::F };
+/// options for the index of a byte: 256, all reached; 257, one too many
+static OPTIONS_256: [&str; 256] = ["o"; 256];
+static OPTIONS_257: [&str; 257] = ["o"; 257];
 const CHOICE: Item<T> = Item::Scroll { x: 8, y: 72, visible: 2, rows: Rows::Choice { id: Sel::S, options: &["a", "b"] } };
 
 fn message(ui: Ui<T>) -> String {
@@ -112,6 +122,13 @@ fn rules() {
         (one_form![Item::Label { x: 8, y: 30, text: "x" }, BUTTON], "check: an item reaches into the status row"),
         (one_form![Item::Label { x: 8, y: 20, text: "x" }, BUTTON], "check: an item lies outside the screen"),
         (one_form![Item::Label { x: 8, y: 72, text: "x" }], "check: a form has no field the cursor can take"),
+        // a form of a picture alone, the first: in; behind a button, a trap
+        (one_form![PICTURE], "no message"),
+        (forms![(Page::A, [go(Page::B, 72)]), (Page::B, [PICTURE])], "check: a loop with no way back to the first form"),
+        // behind the picture no button leads: the layout is checked, the
+        // paths are not
+        (forms![(Page::A, [PICTURE]), (Page::B, [Item::Label { x: 8, y: 72, text: "x" }])], "check: a form has no field the cursor can take"),
+        (forms![(Page::A, [PICTURE]), (Page::B, [go(Page::B, 72)])], "no message"),
         // a line off the grid of tiles: its bar over 5 tile rows, not 4
         (
             one_form![Item::Label { x: 8, y: 76, text: "x" }, BUTTON],
@@ -124,12 +141,20 @@ fn rules() {
         ),
         (Ui { line_tile_rows: 0, ..one_form![Item::Label { x: 8, y: 72, text: "x" }, BUTTON] }, "check: Ui::line_tile_rows is 0"),
         (
-            one_form![Item::Number { x: 8, y: 72, id: Num::N, min: 9, max: 1, format: Format::Unsigned }],
+            one_form![Item::Number { x: 8, y: 72, id: Num::N, min: 9, max: 1, step: 1, wrap: true, format: Format::Decimal }],
             "check: min greater than max",
         ),
         (
             one_form![Item::Bar { x: 8, y: 72, id: Num::N, min: 0, max: 10, step: 0, width: 0, scale: 1, wrap: false, value: false }],
             "check: a bar needs max and step above 0",
+        ),
+        (
+            one_form![Item::Bar { x: 8, y: 72, id: Num::N, min: -10, max: 10, step: 1, width: 60, scale: 1, wrap: false, value: false }],
+            "check: a bar below 0",
+        ),
+        (
+            one_form![Item::Bar { x: 8, y: 72, id: Num::N, min: 0, max: 1000, step: 50, width: 60, scale: 1, wrap: false, value: true }, BUTTON],
+            "no message",
         ),
         // max off the grid 3, 8, 13: alone, and as a row of a scroll group
         (
@@ -166,6 +191,62 @@ fn rules() {
             "check: a bar needs max and step above 0",
         ),
         (one_form![Item::Option { x: 8, y: 72, id: Sel::S, width: 96, options: &[] }], "check: a choice without options"),
+        // a number: hexadecimal from 0; a step, and max on its grid
+        (
+            one_form![Item::Number { x: 8, y: 72, id: Num::N, min: 300, max: 700, step: 0, wrap: true, format: Format::Decimal }],
+            "check: a number needs step above 0",
+        ),
+        (
+            one_form![Item::Number { x: 8, y: 72, id: Num::N, min: -200, max: 1, step: 5, wrap: true, format: Format::Decimal }],
+            "check: a number's max off its grid: min + a multiple of step",
+        ),
+        (
+            one_form![Item::Number { x: 8, y: 72, id: Num::N, min: -1, max: 9, step: 1, wrap: true, format: Format::Hex }],
+            "check: a hexadecimal number below 0",
+        ),
+        (one_form![Item::Number { x: 8, y: 72, id: Num::N, min: 0, max: 255, step: 1, wrap: true, format: Format::Decimal }, BUTTON], "no message"),
+        (one_form![Item::Number { x: 8, y: 72, id: Num::N, min: -128, max: 127, step: 1, wrap: true, format: Format::Decimal }, BUTTON], "no message"),
+        (one_form![Item::Number { x: 8, y: 72, id: Num::N, min: 100, max: 450, step: 5, wrap: true, format: Format::Decimal }, BUTTON], "no message"),
+        (one_form![Item::Number { x: 8, y: 72, id: Num::N, min: i16::MIN, max: i16::MAX, step: 1, wrap: true, format: Format::Decimal }, BUTTON], "no message"),
+        // the index of a choice a byte: at most 256 options
+        (
+            one_form![Item::Option { x: 8, y: 72, id: Sel::S, width: 96, options: &OPTIONS_257 }],
+            "check: a choice of more than 256 options (its index a byte)",
+        ),
+        (
+            one_form![Item::Choose { x: 8, y: 72, id: Sel::S, options: &OPTIONS_257, page: Page::A }],
+            "check: a choice of more than 256 options (its index a byte)",
+        ),
+        (
+            one_form![Item::Scroll { x: 8, y: 72, visible: 2, rows: Rows::Choice { id: Sel::S, options: &OPTIONS_257 } }],
+            "check: a choice of more than 256 options (its index a byte)",
+        ),
+        (one_form![Item::Option { x: 8, y: 72, id: Sel::S, width: 96, options: &OPTIONS_256 }, BUTTON], "no message"),
+        // the rows of a scroll group checked as items at the top
+        (
+            one_form![Item::Scroll { x: 8, y: 72, visible: 2, rows: Rows::Items(&[Item::Option { x: 8, y: 0, id: Sel::S, width: 96, options: &[] }]) }],
+            "check: a choice without options",
+        ),
+        (
+            one_form![Item::Scroll {
+                x: 8,
+                y: 72,
+                visible: 2,
+                rows: Rows::Items(&[Item::Number { x: 8, y: 0, id: Num::N, min: 9, max: 1, step: 1, wrap: true, format: Format::Decimal }])
+            }],
+            "check: min greater than max",
+        ),
+        (
+            one_form![Item::Scroll {
+                x: 8,
+                y: 72,
+                visible: 2,
+                rows: Rows::Items(&[Item::Number { x: 8, y: 0, id: Num::N, min: 300, max: 700, step: 0, wrap: true, format: Format::Decimal }])
+            }],
+            "check: a number needs step above 0",
+        ),
+        // a user interface without forms: none to enter
+        (forms![], "check: a user interface without forms"),
         (one_form![Item::Scroll { x: 8, y: 72, visible: 2, rows: Rows::Items(&[]) }, BUTTON], "check: a scroll group without rows"),
         (
             one_form![Item::Scroll { x: 8, y: 72, visible: 7, rows: Rows::Choice { id: Sel::S, options: &["a", "b"] } }],
@@ -194,7 +275,7 @@ fn rules() {
         // the grid of tiles: an option line off it; a number, right-aligned,
         // may be
         (one_form![Item::Option { x: 130, y: 72, id: Sel::S, width: 96, options: &["a"] }], "check: an item off the grid of tiles: x a multiple of 8 (a number, a centred button and an icon excepted)"),
-        (one_form![Item::Number { x: 203, y: 72, id: Num::N, min: 0, max: 9, format: Format::Unsigned }], "no message"),
+        (one_form![Item::Number { x: 203, y: 72, id: Num::N, min: 0, max: 9, step: 1, wrap: true, format: Format::Decimal }], "no message"),
         // a label into the tiles of the option line of its row: its corner
         // tile from x 120
         (
@@ -300,7 +381,7 @@ fn rules() {
             "no message",
         ),
         // a form with no way out
-        (forms![(Page::A, [go(Page::B, 72)]), (Page::B, [Item::Number { x: 8, y: 72, id: Num::N, min: 0, max: 9, format: Format::Unsigned }])], "check: a loop with no way back to the first form"),
+        (forms![(Page::A, [go(Page::B, 72)]), (Page::B, [Item::Number { x: 8, y: 72, id: Num::N, min: 0, max: 9, step: 1, wrap: true, format: Format::Decimal }])], "check: a loop with no way back to the first form"),
         // a choice through its screen: in
         (forms![(Page::A, [CHOOSE, BUTTON]), (Page::F, [CHOICE])], "no message"),
     ];
@@ -329,6 +410,8 @@ fn a_form_id_of_one_byte() {
         type Level = Lv;
         type List = Never;
         type Exit = ();
+        type Picture = Never;
+        type Theme = minimal_ui::DefaultTheme;
         const EDIT: Edit = Edit::Select;
     }
     static FORMS: &[Form<W>] = &[Form {

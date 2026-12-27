@@ -9,7 +9,7 @@
 //! each compared on the fields of its mode, and on the fields without one.
 //! A frame that differs is written as PNM to target/mui_test-MODE-NNN.pnm.
 //! The colours mui_2bpp's, not the crate's: the theme themes/mui_2bpp.rs,
-//! as an application gives its own (.cargo/config.toml, MINIMAL_UI_THEME).
+//! as an application gives its own: a module, its type named in App.
 
 mod fonts {
     include!("../../../minimal-ui-demo/tests/fonts/noto_sc_24.rs");
@@ -20,6 +20,11 @@ use minimal_ui::display::ST7789_ADAFRUIT;
 use minimal_ui::screen::{buffer_len, map_len, tx_len, Screen};
 use minimal_ui::{Action, App, Display, Rgb444, Edit, Event, Font, Form, Format, Item, Memory, Menu, Panel, SpiBus, Ui, Width};
 use minimal_ui::sim::{model, NoDelay};
+
+/// mui_2bpp's colours (minimal-ui/themes/mui_2bpp.rs)
+mod theme {
+    include!("../../../minimal-ui/themes/mui_2bpp.rs");
+}
 use sha2::{Digest, Sha256};
 
 #[derive(Clone, Copy, PartialEq, Debug)]
@@ -47,23 +52,23 @@ enum Sel {
     Opt(usize),
     Radio,
 }
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, PartialEq)]
 enum Txt {
     Shown,
 }
-#[derive(Clone, Copy)]
-enum NoList {}
+#[derive(Clone, Copy, PartialEq)]
+enum No {}
 #[derive(Clone, Copy)]
 enum Level {}
 
 /// the variables of mui_test.c, fresh
 struct State<const UPDOWN: bool> {
-    n_u8: [u8; 4],
-    n_s8: [u8; 4],
-    n_x8: [u8; 4],
-    bar: [u8; 8],
+    n_u8: [i16; 4],
+    n_s8: [i16; 4],
+    n_x8: [i16; 4],
+    bar: [i16; 8],
     opt: [u8; 4],
-    chr: u8,
+    chr: i16,
     chk: bool,
     radio: u8,
     other: bool,
@@ -71,7 +76,7 @@ struct State<const UPDOWN: bool> {
 
 impl<const U: bool> State<U> {
     fn fresh() -> Self {
-        State { n_u8: [7; 4], n_s8: [(-1i8) as u8; 4], n_x8: [0x2A; 4], bar: [30; 8], opt: [0; 4], chr: b'A', chk: false, radio: 0, other: false }
+        State { n_u8: [7; 4], n_s8: [-1; 4], n_x8: [0x2A; 4], bar: [30; 8], opt: [0; 4], chr: b'A' as i16, chk: false, radio: 0, other: false }
     }
 }
 
@@ -82,8 +87,10 @@ impl<const U: bool> App for State<U> {
     type Sel = Sel;
     type Txt = Txt;
     type Level = Level;
-    type List = NoList;
-    type Exit = ();
+    type List = No;
+    type Exit = No;
+    type Picture = No;
+    type Theme = theme::Theme;
     const EDIT: Edit = if U { Edit::UpDown } else { Edit::Select };
 
     fn flag(&mut self, id: Flag) -> &mut bool {
@@ -92,7 +99,7 @@ impl<const U: bool> App for State<U> {
             Flag::Other => &mut self.other,
         }
     }
-    fn num(&mut self, id: Num) -> &mut u8 {
+    fn num(&mut self, id: Num) -> &mut i16 {
         match id {
             Num::U8(i) => &mut self.n_u8[i],
             Num::S8(i) => &mut self.n_s8[i],
@@ -126,18 +133,18 @@ macro_rules! test_ui {
                     id: Page::Numbers,
                     items: &[
                         Item::Label { x: 8, y: 40, text: "NUMBERS" },
-                        Item::Number { x: 16, y: 72, id: Num::U8(0), min: 0, max: 200, format: Format::Unsigned },
-                        Item::Number { x: 96, y: 72, id: Num::U8(1), min: 0, max: 200, format: Format::Unsigned },
-                        Item::Number { x: 176, y: 72, id: Num::U8(2), min: 0, max: 200, format: Format::Unsigned },
-                        Item::Number { x: 16, y: 104, id: Num::U8(3), min: 0, max: 200, format: Format::Unsigned },
-                        Item::Number { x: 96, y: 104, id: Num::S8(0), min: -9, max: 9, format: Format::Signed },
-                        Item::Number { x: 176, y: 104, id: Num::S8(1), min: -9, max: 9, format: Format::Signed },
-                        Item::Number { x: 16, y: 136, id: Num::S8(2), min: -9, max: 9, format: Format::Signed },
-                        Item::Number { x: 96, y: 136, id: Num::S8(3), min: -9, max: 9, format: Format::Signed },
-                        Item::Number { x: 176, y: 136, id: Num::X8(0), min: 0, max: 255, format: Format::Hex },
-                        Item::Number { x: 16, y: 168, id: Num::X8(1), min: 0, max: 255, format: Format::Hex },
-                        Item::Number { x: 96, y: 168, id: Num::X8(2), min: 0, max: 255, format: Format::Hex },
-                        Item::Number { x: 176, y: 168, id: Num::X8(3), min: 0, max: 255, format: Format::Hex },
+                        Item::Number { x: 16, y: 72, id: Num::U8(0), min: 0, max: 200, step: 1, wrap: true, format: Format::Padded },
+                        Item::Number { x: 96, y: 72, id: Num::U8(1), min: 0, max: 200, step: 1, wrap: true, format: Format::Padded },
+                        Item::Number { x: 176, y: 72, id: Num::U8(2), min: 0, max: 200, step: 1, wrap: true, format: Format::Padded },
+                        Item::Number { x: 16, y: 104, id: Num::U8(3), min: 0, max: 200, step: 1, wrap: true, format: Format::Padded },
+                        Item::Number { x: 96, y: 104, id: Num::S8(0), min: -9, max: 9, step: 1, wrap: true, format: Format::Padded },
+                        Item::Number { x: 176, y: 104, id: Num::S8(1), min: -9, max: 9, step: 1, wrap: true, format: Format::Padded },
+                        Item::Number { x: 16, y: 136, id: Num::S8(2), min: -9, max: 9, step: 1, wrap: true, format: Format::Padded },
+                        Item::Number { x: 96, y: 136, id: Num::S8(3), min: -9, max: 9, step: 1, wrap: true, format: Format::Padded },
+                        Item::Number { x: 176, y: 136, id: Num::X8(0), min: 0, max: 255, step: 1, wrap: true, format: Format::Hex },
+                        Item::Number { x: 16, y: 168, id: Num::X8(1), min: 0, max: 255, step: 1, wrap: true, format: Format::Hex },
+                        Item::Number { x: 96, y: 168, id: Num::X8(2), min: 0, max: 255, step: 1, wrap: true, format: Format::Hex },
+                        Item::Number { x: 176, y: 168, id: Num::X8(3), min: 0, max: 255, step: 1, wrap: true, format: Format::Hex },
                         Item::Button { x: 8, y: 232, text: "Back", action: Action::Back, width: Width::Full },
                     ],
                 },
@@ -250,7 +257,7 @@ fn run<const U: bool>(ui: &'static Ui<State<U>>) -> (usize, Vec<String>) {
     let mut bitmap = vec![0u8; buffer_len(SCREEN.width_px, SCREEN.tile_rows())];
     let mut map = vec![0u8; map_len(SCREEN.width_px, SCREEN.tile_rows())];
     let mem = Memory { bitmap: &mut bitmap, map: &mut map };
-    let mut menu = Menu::new(&SCREEN, display, mem, ui);
+    let mut menu: Menu<'_, _, _, _, 2> = Menu::new(&SCREEN, display, mem, ui);
     let mut st;
 
     let mut n = 0;

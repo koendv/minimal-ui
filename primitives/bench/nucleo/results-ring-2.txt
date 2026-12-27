@@ -1,0 +1,32 @@
+levels 15, opt-level s: the ring's code 862 bytes
+  the call: 26.6 cycles; a row missing the ring: 92.6, the call included
+  ring                  rows lit px       row    walks  drawing  a touched row: walks, drawing
+  r 10, w 2               23    196     38138    22951    15187     998    660   f3f139ed
+  r 40, w 5               85   1476    101660    44337    57323     522    674   8cec3d35
+  r 100, w 12, pixel     213   8112    252591    88551   164040     416    770   80ba6475
+  r 100, w 12, corner    212   8108    251338    88126   163212     416    770   bfdf7f95
+  disc r 30              121  11513    122608    40799    81809     337    676   f919086a
+levels 15, opt-level 3: the ring's code 1712 bytes
+  the call: 25.8 cycles; a row missing the ring: 73.6, the call included
+  ring                  rows lit px       row    walks  drawing  a touched row: walks, drawing
+  r 10, w 2               23    196     32755    18899    13856     822    602   f3f139ed
+  r 40, w 5               85   1476     90976    33489    57487     394    676   8cec3d35
+  r 100, w 12, pixel     213   8112    226786    63625   163161     299    766   80ba6475
+  r 100, w 12, corner    212   8108    225647    63324   162323     299    766   bfdf7f95
+  disc r 30              121  11513    113271    28587    84684     236    700   f919086a
+levels 3, opt-level s: the ring's code 922 bytes
+  the call: 26.6 cycles; a row missing the ring: 94.6, the call included
+  ring                  rows lit px       row    walks  drawing  a touched row: walks, drawing
+  r 10, w 2               23    164     37697    23339    14358    1015    624   2aac508d
+  r 40, w 5               85   1412     99968    45149    54819     531    645   f527b665
+  r 100, w 12, pixel     213   7968    248047    90232   157815     424    741   b6d0b695
+  r 100, w 12, corner    212   7940    246168    89801   156367     424    738   04c12eed
+  disc r 30              121  11441    120021    41449    78572     343    649   ca473a8e
+levels 3, opt-level 3: the ring's code 1766 bytes
+  the call: 26.7 cycles; a row missing the ring: 73.6, the call included
+  ring                  rows lit px       row    walks  drawing  a touched row: walks, drawing
+  r 10, w 2               23    164     31761    18067    13694     786    595   2aac508d
+  r 40, w 5               85   1412     89613    32313    57300     380    674   f527b665
+  r 100, w 12, pixel     213   7968    223164    61770   161394     290    758   b6d0b695
+  r 100, w 12, corner    212   7940    221859    61471   160388     290    757   04c12eed
+  disc r 30              121  11441    109757    27643    82114     228    679   ca473a8e

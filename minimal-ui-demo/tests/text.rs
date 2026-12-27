@@ -21,7 +21,7 @@ static SCREEN: Screen = Screen::MUI_2BPP;
 enum Page {
     Main,
 }
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, PartialEq)]
 enum Txt {
     T,
 }
@@ -29,7 +29,7 @@ enum Txt {
 enum List {
     L,
 }
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, PartialEq)]
 enum No {}
 
 /// the text of the state: n characters
@@ -46,7 +46,9 @@ impl App for S {
     type Txt = Txt;
     type Level = No;
     type List = List;
-    type Exit = ();
+    type Exit = No;
+    type Picture = No;
+    type Theme = minimal_ui::DefaultTheme;
     const EDIT: Edit = Edit::Select;
 
     fn text(&mut self, _: Txt, out: &mut dyn core::fmt::Write) {
@@ -92,7 +94,7 @@ fn screen(n: usize) -> String {
         bitmap: Box::leak(vec![0u8; buffer_len(240, 30)].into_boxed_slice()),
         map: Box::leak(vec![0u8; map_len(240, 30)].into_boxed_slice()),
     };
-    let mut m = Menu::new(&SCREEN, display, mem, &UI);
+    let mut m: Menu<'_, _, _, _, 2> = Menu::new(&SCREEN, display, mem, &UI);
     m.update(Event::Refresh, &mut st).unwrap();
     let mut out = String::new();
     m.print(Print::Braille, &mut st, &mut out).unwrap();

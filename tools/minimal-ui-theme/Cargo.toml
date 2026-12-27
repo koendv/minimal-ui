@@ -8,4 +8,4 @@ authors.workspace = true
 publish = false
 
 [dependencies]
-toml = "1.2"
+toml = { version = "1.2", features = ["preserve_order"] }

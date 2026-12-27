@@ -259,26 +259,35 @@ pub fn pnm(stream: &[u8], width: usize, height: usize) -> Vec<u8> {
 /// with pnm_dir to a file there (image-NN.pnm), its name in the output,
 /// else the PNM text in the output. Spaces and other characters ignored:
 /// `n n s v` is `nnsv`. The output: the pictures; an exit button ends the
-/// keys with "-- exit --".
-pub fn preview<A: crate::App>(
+/// keys with "-- exit --". The menu at BPP bits a pixel, on a screen W
+/// pixels wide (`preview::<_, 2, 240>`): at 2 bpp a bitmap of the whole
+/// screen, at 4 and 8 bpp strips of 8 pixel rows, as the boards'; a screen
+/// wider than 240 on the panel turned by 90 degrees.
+pub fn preview<A: crate::App, const BPP: u32, const W: usize>(
     screen: &'static crate::Screen,
     ui: &'static crate::Ui<A>,
     state: &mut A,
     line: &str,
     pnm_dir: Option<&std::path::Path>,
 ) -> String {
-    use crate::display::ST7789_ADAFRUIT;
-    use crate::{Display, Event, Memory, Menu, Panel, Print, Rgb444, SpiBus, buffer_len, map_len, tx_len};
+    use crate::display::{ST7789, ST7789_ADAFRUIT};
+    use crate::{Display, Event, Memory, Menu, Orientation, Panel, Print, Rgb444, SpiBus, buffer_len, map_len, tx_len};
+    type M<'m, A, const BPP: u32, const W: usize> = Menu<'m, A, SpiBus<'static, Spi, Dc>, Rgb444, BPP, W, 8>;
     let (_m, spi, dc) = model();
-    let tx: &'static mut [u8] = Box::leak(vec![0u8; tx_len::<Rgb444>(screen.width_px)].into_boxed_slice());
-    let mut display = Display::new(SpiBus::new(spi, dc, tx), Panel::P240X320, Rgb444);
+    let w = screen.width_px;
+    let tx: &'static mut [u8] = Box::leak(vec![0u8; tx_len::<Rgb444>(w)].into_boxed_slice());
+    // a landscape screen on the ST7789's RAM of 240 x 320, turned, centred
+    let panel = if w > 240 { Panel::new(&ST7789, 240, w, 0, (320 - w) / 2, Orientation::Rot90) } else { Panel::P240X320 };
+    let mut display = Display::new(SpiBus::new(spi, dc, tx), panel, Rgb444);
     display.init(ST7789_ADAFRUIT, &mut NoDelay).unwrap();
     display.on(&mut NoDelay).unwrap();
-    let mem = Memory {
-        bitmap: Box::leak(vec![0u8; buffer_len(screen.width_px, screen.tile_rows())].into_boxed_slice()),
-        map: Box::leak(vec![0u8; map_len(screen.width_px, screen.tile_rows())].into_boxed_slice()),
+    let (bitmap, map) = if BPP == 2 {
+        (vec![0u8; buffer_len(w, screen.tile_rows())], vec![0u8; map_len(w, screen.tile_rows())])
+    } else {
+        (vec![0u8; M::<A, BPP, W>::STRIP], Vec::new())
     };
-    let mut menu = Menu::new(screen, display, mem, ui);
+    let mem = Memory { bitmap: Box::leak(bitmap.into_boxed_slice()), map: Box::leak(map.into_boxed_slice()) };
+    let mut menu: M<'_, A, BPP, W> = Menu::new(screen, display, mem, ui);
     menu.update(Event::Refresh, state).unwrap();
     let mut out = String::new();
     let mut dark = false;

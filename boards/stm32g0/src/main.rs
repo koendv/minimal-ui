@@ -30,6 +30,13 @@
 //! view), i as a PNM picture (feature image); other characters ignored.
 //! After each key "done N K: US us". With the feature stream the bytes to
 //! the display too, for tools/board_check.py.
+//!
+//! The feature picture: the oscilloscope example (tests/oscilloscope/
+//! scope.rs) in place of the demo, at 8 or 4 bpp (bpp8, bpp4), the panel in
+//! landscape, 280 x 240 (the ST7789; not with ili9341). The keys as
+//! above, without 1 and 2; g the picture sent again (menu.dirty(), menu.send()). While
+//! running the console is read without waiting: a pass a frame, and each
+//! second "fps N", the frames a second, also shown beside the graph.
 
 #![no_std]
 #![no_main]
@@ -67,8 +74,14 @@ type Fmt = minimal_ui::Rgb565;
 
 /// the panel and its sequence: the ST7789 240 x 280, or with the feature
 /// ili9341 the ILI9341 240 x 320
-#[cfg(not(feature = "ili9341"))]
+#[cfg(not(any(feature = "ili9341", feature = "picture")))]
 const PANEL: Panel = Panel::P240X280_FLIP;
+/// the oscilloscope: the panel in landscape, 280 x 240
+#[cfg(all(feature = "picture", not(feature = "ili9341")))]
+const PANEL: Panel = Panel::new(&minimal_ui::display::ST7789, 240, 280, 0, 20, minimal_ui::Orientation::Rot90);
+
+/// the width of the screen: 240, the oscilloscope's 280
+pub const WIDTH: usize = if cfg!(feature = "picture") { 280 } else { 240 };
 #[cfg(not(feature = "ili9341"))]
 const INIT: &[Cmd] = minimal_ui::display::ST7789_ADAFRUIT;
 #[cfg(feature = "ili9341")]
@@ -89,32 +102,82 @@ const SPI_MHZ: u32 = match option_env!("SPI_MHZ") {
 /// a decimal number, at build time
 const fn parse(s: &str) -> u32 {
     let b = s.as_bytes();
-    assert!(!b.is_empty(), "SPI_MHZ: a number of MHz");
+    assert!(!b.is_empty(), "SPI_MHZ, STRIP: a decimal number");
     let mut n = 0;
     let mut i = 0;
     while i < b.len() {
-        assert!(b[i].is_ascii_digit(), "SPI_MHZ: a number of MHz");
+        assert!(b[i].is_ascii_digit(), "SPI_MHZ, STRIP: a decimal number");
         n = n * 10 + (b[i] - b'0') as u32;
         i += 1;
     }
     n
 }
 
+/// the depth: 8 or 4 bpp with the feature bpp8 or bpp4, else 2
+const BPP: u32 = if cfg!(feature = "bpp8") {
+    8
+} else if cfg!(feature = "bpp4") {
+    4
+} else {
+    2
+};
+
+/// the strip at 4 and 8 bpp: STRIP pixel rows in the environment at build
+/// time, default 8
+const STRIP: usize = match option_env!("STRIP") {
+    Some(v) => parse(v) as usize,
+    None => 8,
+};
+
 /// the fonts of the demo's forms, by build.rs
 mod fonts {
     include!(concat!(env!("OUT_DIR"), "/fonts.rs"));
+    #[cfg(not(feature = "picture"))]
     pub use ICON_FONT as ICONS_24;
+    // the icons of the oscilloscope's Ui, none shown
+    #[cfg(feature = "picture")]
+    pub use ICON_FONT as ICONS_20;
 }
 
 use minimal_ui::screen::{buffer_len, map_len, tx_len};
-use minimal_ui::{Action, App, Cmd, Display, Edit, Event, Font, Form, Item, Memory, Menu, Panel, PixelFormat, SpiBus, Ui, Width};
+use minimal_ui::{App, Cmd, Display, Edit, Event, Font, Form, Item, Memory, Menu, Panel, PixelFormat, SpiBus, Ui};
+#[cfg(not(feature = "picture"))]
+use minimal_ui::{Action, Width};
+#[cfg(feature = "picture")]
+use minimal_ui::{Dirty, Field, Frame, Screen, ink};
+#[cfg(feature = "picture")]
+use minimal_draw::line::Line;
 
+#[cfg(not(feature = "picture"))]
 include!("../../../minimal-ui-demo/demo/forms.rs");
 
 /// the demo's screen, 240 x 240 (demo/forms.rs)
+#[cfg(not(feature = "picture"))]
 const DEMO_HEIGHT: u16 = 240;
+#[cfg(not(feature = "picture"))]
 const _: () = assert!(minimal_ui::check(&UI_EN, &SCREEN));
+#[cfg(not(feature = "picture"))]
 const _: () = assert!(minimal_ui::check(&UI_ZH, &SCREEN));
+
+// the oscilloscope example, 240 x 240 (its SCREEN)
+#[cfg(feature = "picture")]
+include!("../../../tests/oscilloscope/scope.rs");
+#[cfg(feature = "picture")]
+const _: () = assert!(minimal_ui::check(&UI, &SCREEN));
+
+/// The feature empty: key e, a form of one small button, the least a form
+/// holds (check(): a field the cursor can take), no status row: the cost of
+/// a menu that draws almost nothing.
+#[cfg(feature = "empty")]
+const UI_EMPTY: Ui<Demo> = Ui {
+    forms: &[Form { id: Page::Main, items: &[Item::Button { x: 120, y: 200, text: "OK", action: Action::Goto(Page::Main), width: Width::Min }] }],
+    font: TEXT,
+    icons: ICONS,
+    status: &[],
+    line_tile_rows: 4,
+};
+#[cfg(feature = "empty")]
+const _: () = assert!(minimal_ui::check(&UI_EMPTY, &SCREEN));
 
 /// The console: USART2, the virtual serial port of the ST-LINK.
 static mut CONSOLE: Option<Uart<'static, Blocking>> = None;
@@ -141,6 +204,8 @@ macro_rules! print {
 
 #[macro_use]
 mod say;
+#[cfg(feature = "draw")]
+mod draw;
 
 mod stream;
 use stream::show;
@@ -287,13 +352,14 @@ fn main() -> ! {
     sc.frequency = Hertz::mhz(SPI_MHZ);
     let spi = Spi::new_blocking_txonly(p.SPI1, p.PA5, p.PA7, sc);
     const ROWS: u16 = if cfg!(feature = "full") { 30 } else { 1 };
-    let mut bitmap = [0u8; buffer_len(240, ROWS)];
-    let mut map = [0u8; map_len(240, ROWS)];
+    // at 4 and 8 bpp a strip, WIDTH x STRIP pixels (Menu::STRIP), no tile map
+    let mut bitmap = [0u8; if BPP == 2 { buffer_len(WIDTH as u16, ROWS) } else { WIDTH * BPP as usize / 8 * STRIP }];
+    let mut map = [0u8; if BPP == 2 { map_len(WIDTH as u16, ROWS) } else { 0 }];
     if cfg!(feature = "blocking") {
         let cs = Output::new(p.PB14, PinLevel::High, Speed::VeryHigh);
         let dev = embedded_hal_bus::spi::ExclusiveDevice::new(spi, cs, Delay).unwrap();
         let dc = Dc(Output::new(p.PB4, PinLevel::Low, Speed::VeryHigh));
-        let mut tx = [0u8; tx_len::<Fmt>(240)];
+        let mut tx = [0u8; tx_len::<Fmt>(WIDTH as u16)];
         say!(
             "minimal-ui: blocking bus; bitmap ",
             bitmap.len(),
@@ -350,13 +416,18 @@ fn run<B: minimal_ui::Bus>(mut display: Display<B, Fmt>, bitmap: &mut [u8], map:
         if cfg!(feature = "ili9341") { "ILI9341" } else { "ST7789" },
         ", ",
         if Fmt::PAIR_BYTES == 4 { "RGB565" } else { "RGB444" },
-        "\n"
+        ", ",
+        BPP,
+        " bpp\n"
     );
+    if BPP != 2 {
+        say!("minimal-ui: strips of ", STRIP, " pixel rows\n");
+    }
     if cfg!(feature = "bench") {
-        // the SPI alone: a whole screen, 240 pixel rows
-        let row = tx_len::<Fmt>(240);
+        // the SPI alone: a whole screen, 240 pixel rows of WIDTH
+        let row = tx_len::<Fmt>(WIDTH as u16);
         let t = Instant::now();
-        display.window(0, 239, 0, 239).unwrap();
+        display.window(0, WIDTH as u16 - 1, 0, 239).unwrap();
         for _ in 0..240 {
             display.bus.buffer()[..row].fill(0);
             display.bus.send(row).unwrap();
@@ -365,23 +436,61 @@ fn run<B: minimal_ui::Bus>(mut display: Display<B, Fmt>, bitmap: &mut [u8], map:
         println!("bench: SPI, a whole screen: {} us", t.elapsed().as_micros());
     }
     let mem = Memory { bitmap, map };
-    let mut state = Demo { language: 0, backlight: true, sleep: false, brightness: 8, speed: 1, stop_bits: 0, status: [5, 3, 3, 1, 0], vram };
-    let mut menu = Menu::new(&SCREEN, display, mem, &UI_EN);
+    #[cfg(not(feature = "picture"))]
+    let (mut state, ui) = (Demo { language: 0, backlight: true, sleep: false, brightness: 8, speed: 1, stop_bits: 0, status: [5, 3, 3, 1, 0], vram }, &UI_EN);
+    #[cfg(feature = "picture")]
+    let (mut state, ui, _) = (Scope::new(), &UI, vram);
+    let mut menu: Menu<'_, _, _, _, BPP, WIDTH, STRIP> = Menu::new(&SCREEN, display, mem, ui);
     if cfg!(feature = "bench") {
         MENU_BASE.store(cortex_m::register::msp::read() as usize, core::sync::atomic::Ordering::Relaxed);
         println!("menu: Menu {} bytes", core::mem::size_of_val(&menu));
     }
+    #[cfg(not(feature = "picture"))]
     let mut shown = 0;
     let mut n = 0u32;
     let mut dark = false;
+    // the frames while running, counted over a second
+    #[cfg(feature = "picture")]
+    let (mut frames, mut since) = (0u32, Instant::now());
 
     let t = Instant::now();
     menu.update(Event::Refresh, &mut state).unwrap();
     done(n, "start", t.elapsed().as_micros() as u32);
     loop {
         let mut b = [0u8; 1];
+        // while the oscilloscope runs: a key if one came, else a frame
+        #[cfg(feature = "picture")]
+        if state.run {
+            #[allow(static_mut_refs)]
+            match unsafe { CONSOLE.as_mut() }.map(|u| embedded_hal_nb::serial::Read::read(u)) {
+                Some(Ok(c)) => b[0] = c,
+                _ => {
+                    if state.frame() {
+                        let (lo, hi) = state.rows();
+                        menu.dirty(Dirty::Picture(Pic::Trace, lo, hi), &mut state);
+                        menu.send(&mut state).unwrap();
+                    }
+                    frames += 1;
+                    let us = since.elapsed().as_micros();
+                    if us >= 1_000_000 {
+                        // the fps shown, averaged: its rows sent when it changed
+                        if state.measured(frames, us as u32) {
+                            menu.dirty(Dirty::Txt(Txt::Fps), &mut state);
+                            menu.send(&mut state).unwrap();
+                        }
+                        say!("fps ", state.fps as u32, "\n");
+                        (frames, since) = (0, Instant::now());
+                    }
+                    continue;
+                }
+            }
+        }
+        #[cfg(feature = "picture")]
+        let wait = !state.run;
+        #[cfg(not(feature = "picture"))]
+        let wait = true;
         #[allow(static_mut_refs)]
-        let got = unsafe { CONSOLE.as_mut() }.map(|u| u.blocking_read(&mut b).is_ok()).unwrap_or(false);
+        let got = !wait || unsafe { CONSOLE.as_mut() }.map(|u| u.blocking_read(&mut b).is_ok()).unwrap_or(false);
         if !got {
             continue;
         }
@@ -395,6 +504,13 @@ fn run<B: minimal_ui::Bus>(mut display: Display<B, Fmt>, bitmap: &mut [u8], map:
             b'd' => Some(Event::Down),
             b'h' => Some(Event::Home),
             b'r' => Some(Event::Refresh),
+            #[cfg(feature = "picture")]
+            b'g' => {
+                menu.dirty(Dirty::Picture(Pic::Trace, 0, GRAPH_H as u16 - 1), &mut state);
+                menu.send(&mut state).unwrap();
+                None
+            }
+            #[cfg(not(feature = "picture"))]
             b'1' | b'2' => {
                 state.status = if c == b'1' { [1, 2, 0, 1, 1] } else { [8, 2, 0, 1, 0] };
                 Some(Event::Status)
@@ -402,6 +518,36 @@ fn run<B: minimal_ui::Bus>(mut display: Display<B, Fmt>, bitmap: &mut [u8], map:
             b't' => {
                 dark = !dark;
                 Some(if dark { Event::Dark } else { Event::Light })
+            }
+            #[cfg(feature = "draw")]
+            b'b' => {
+                draw::show_boxes(menu.display());
+                None
+            }
+            #[cfg(feature = "draw")]
+            b'l' => {
+                draw::show_lines(menu.display());
+                None
+            }
+            #[cfg(feature = "draw")]
+            b'k' => {
+                draw::show_slabs(menu.display());
+                None
+            }
+            #[cfg(feature = "draw")]
+            b'g' => {
+                draw::show_rings(menu.display());
+                None
+            }
+            #[cfg(feature = "draw")]
+            b'a' => {
+                draw::show_arc3(menu.display());
+                None
+            }
+            #[cfg(feature = "empty")]
+            b'e' => {
+                menu.set_ui(&UI_EMPTY);
+                Some(Event::Refresh)
             }
             #[cfg(feature = "view")]
             b'v' => {
@@ -417,8 +563,19 @@ fn run<B: minimal_ui::Bus>(mut display: Display<B, Fmt>, bitmap: &mut [u8], map:
         };
         if let Some(ev) = ev {
             menu.update(ev, &mut state).unwrap();
+            // the oscilloscope: the picture sent again after a change; on
+            // running, the count of frames from now
+            #[cfg(feature = "picture")]
+            if state.stale {
+                state.stale = false;
+                let (lo, hi) = state.rows();
+                menu.dirty(Dirty::Picture(Pic::Trace, lo, hi), &mut state);
+                menu.send(&mut state).unwrap();
+                (frames, since) = (0, Instant::now());
+            }
             // a new language, when the option is no longer edited: the
             // menu starts again in the other language, as menu.c
+            #[cfg(not(feature = "picture"))]
             if !menu.editing() && state.language != shown {
                 shown = state.language;
                 menu.set_ui(if shown == 0 { &UI_EN } else { &UI_ZH });

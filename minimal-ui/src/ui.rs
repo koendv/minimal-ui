@@ -6,6 +6,7 @@
 //! App, by ids that are enums of the application, one per kind of value.
 
 use crate::font::Font;
+use minimal_draw::ink::Frame;
 
 /// The base of number(): a type, so no other base can be given.
 #[derive(Clone, Copy, PartialEq)]
@@ -50,18 +51,23 @@ pub trait App: 'static {
     type Page: Copy + PartialEq + 'static;
     /// checkboxes: a bool
     type Flag: Copy + 'static;
-    /// numbers and bars: a u8
+    /// numbers, bars and characters: an i16
     type Num: Copy + 'static;
     /// option lines and radio buttons: the index of the choice
     type Sel: Copy + 'static;
-    /// read-only texts
-    type Txt: Copy + 'static;
+    /// read-only texts; PartialEq derived, for Menu::dirty()
+    type Txt: Copy + PartialEq + 'static;
     /// icons: the index of the icon
     type Level: Copy + 'static;
     /// lists from the state: their length, texts and the choice
     type List: Copy + 'static;
     /// what an exit button returns
     type Exit: Copy + 'static;
+    /// pictures, drawn by draw()
+    type Picture: Copy + PartialEq + 'static;
+    /// the colours: `crate::DefaultTheme`, or a theme of the application's
+    /// own, the type of a file of tools/minimal-ui-theme
+    type Theme: crate::Theme;
 
     /// how a value is edited, for the input device: at compile time
     const EDIT: Edit;
@@ -69,7 +75,7 @@ pub trait App: 'static {
     fn flag(&mut self, _id: Self::Flag) -> &mut bool {
         unreachable!("minimal-ui: no flags")
     }
-    fn num(&mut self, _id: Self::Num) -> &mut u8 {
+    fn num(&mut self, _id: Self::Num) -> &mut i16 {
         unreachable!("minimal-ui: no numbers")
     }
     fn sel(&mut self, _id: Self::Sel) -> &mut u8 {
@@ -97,6 +103,11 @@ pub trait App: 'static {
     /// A value was changed by the menu: each change, a key, a step or a tap;
     /// not a value the application changes itself.
     fn changed(&mut self, _field: Field<Self>) {}
+    /// A picture drawn into a strip of D bpp, W pixels wide, H pixel rows
+    /// (minimal-draw's frame), in screen coordinates; called for each strip
+    /// that meets its region, after the items before it, before the items
+    /// after it. Not clipped to the region. At 2 bpp not called.
+    fn draw<const D: u32, const W: usize, const H: usize>(&mut self, _id: Self::Picture, _frame: &mut Frame<'_, D, W, H>) {}
 }
 
 /// The value the menu changed, for App::changed().
@@ -113,6 +124,25 @@ impl<A: App + ?Sized> Clone for Field<A> {
     }
 }
 impl<A: App + ?Sized> Copy for Field<A> {}
+
+/// What the application changed outside the menu, for Menu::dirty(): a
+/// variable, found by its address, as a key's change; the texts of an id;
+/// pixel rows first, last of the screen of the pictures of an id.
+pub enum Dirty<A: App + ?Sized> {
+    Flag(A::Flag),
+    Num(A::Num),
+    Sel(A::Sel),
+    List(A::List),
+    Txt(A::Txt),
+    Picture(A::Picture, u16, u16),
+}
+
+impl<A: App + ?Sized> Clone for Dirty<A> {
+    fn clone(&self) -> Self {
+        *self
+    }
+}
+impl<A: App + ?Sized> Copy for Dirty<A> {}
 
 /// The rows of a scroll group.
 pub enum Rows<A: App> {
@@ -159,16 +189,18 @@ pub enum Width {
 /// How a number is written.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Format {
-    /// 0 .. 255, as many digits as max has (mui: u8)
-    Unsigned,
-    /// the byte as -128 .. 127, a sign and as many digits as min and max
-    /// have (mui: s8)
-    Signed,
-    /// hexadecimal, one or two digits (mui: x8)
+    /// the digits of the value, a - below 0; at the right of the field
+    Decimal,
+    /// zeros in front, as many digits as min and max have; a sign, + or -,
+    /// if min is below 0 (mui: u8, s8): the hours and minutes of a clock
+    Padded,
+    /// hexadecimal, from 0, one to four digits, as many as max has, zeros in
+    /// front (mui: x8)
     Hex,
 }
 
-/// An item of a form. Coordinates in pixels; y is the baseline.
+/// An item of a form. Coordinates in pixels; y is the baseline, but for a
+/// picture.
 // one line a variant: rustfmt splits every variant once one has a doc comment
 #[rustfmt::skip]
 pub enum Item<A: App> {
@@ -186,17 +218,21 @@ pub enum Item<A: App> {
     /// an option line: the choice is an index of options; the text at the
     /// right of width pixels
     Option { x: u16, y: u16, id: A::Sel, width: u16, options: &'static [&'static str] },
-    /// a number: min and max as the format reads the byte
-    Number { x: u16, y: u16, id: A::Num, min: i16, max: i16, format: Format },
+    /// a number on the grid min, min + step, ..= max (max on the grid:
+    /// check()). A value off the grid is drawn as it is, and an edit goes to
+    /// the next grid value; a value out of range is drawn at the nearer end,
+    /// the state left. wrap: a key or a tap past max to min and back (a drag
+    /// held at the ends), else held
+    Number { x: u16, y: u16, id: A::Num, min: i16, max: i16, step: u16, wrap: bool, format: Format },
     /// a character: space, A-Z, a-z, 0-9
     Char { x: u16, y: u16, id: A::Num },
-    /// a bar on the grid min, min + step, ..= max (max on the grid:
-    /// check()); a value off the grid or out of range drawn at the nearest
+    /// a bar on the grid min, min + step, ..= max (min not below 0, max on
+    /// the grid: check()); a value off the grid or out of range drawn at the nearest
     /// grid value (ties down), the state left, an edit from there. width
     /// pixels, or 0: a pixel per step to max; times scale (1, 2, 4); wrap:
     /// a key or a tap past max to min and back (a drag held at the ends);
     /// value: the number after the bar
-    Bar { x: u16, y: u16, id: A::Num, min: u8, max: u8, step: u8, width: u16, scale: u8, wrap: bool, value: bool },
+    Bar { x: u16, y: u16, id: A::Num, min: i16, max: i16, step: u16, width: u16, scale: u8, wrap: bool, value: bool },
     /// a scroll group: visible rows of rows, the first at y, one bar apart;
     /// the y of a row item is not read; choice and list rows at x
     Scroll { x: u16, y: u16, visible: u8, rows: Rows<A> },
@@ -209,6 +245,9 @@ pub enum Item<A: App> {
     /// a choice of a list from the state through a screen of its own: page
     /// has a scroll group of Rows::List
     ListChoose { x: u16, y: u16, id: A::List, page: A::Page },
+    /// a picture: the region x, y (its top), w, h, drawn by App::draw();
+    /// not a field; not in a scroll group
+    Picture { x: u16, y: u16, w: u16, h: u16, id: A::Picture },
 }
 
 // Copy without A: Copy (a derive would ask for it): the ids are Copy
@@ -247,7 +286,8 @@ impl<A: App> Item<A> {
             | Item::Scroll { y, .. }
             | Item::Choose { y, .. }
             | Item::ListLine { y, .. }
-            | Item::ListChoose { y, .. } => y,
+            | Item::ListChoose { y, .. }
+            | Item::Picture { y, .. } => y,
         }
     }
 
@@ -267,7 +307,8 @@ impl<A: App> Item<A> {
             | Item::Scroll { y: v, .. }
             | Item::Choose { y: v, .. }
             | Item::ListLine { y: v, .. }
-            | Item::ListChoose { y: v, .. } => *v = y,
+            | Item::ListChoose { y: v, .. }
+            | Item::Picture { y: v, .. } => *v = y,
         }
         self
     }
@@ -275,7 +316,7 @@ impl<A: App> Item<A> {
     /// The cursor can take it.
     pub const fn selectable(&self) -> bool {
         match self {
-            Item::Label { .. } | Item::Text { .. } | Item::Icon { .. } => false,
+            Item::Label { .. } | Item::Text { .. } | Item::Icon { .. } | Item::Picture { .. } => false,
             Item::Scroll { rows: Rows::Items(r), .. } => !r.is_empty(),
             Item::Scroll { rows: Rows::Choice { options, .. }, .. } => !options.is_empty(),
             _ => true,

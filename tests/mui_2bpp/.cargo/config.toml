@@ -1,3 +1,0 @@
-# mui_2bpp's colours, as an application gives its theme
-[env]
-MINIMAL_UI_THEME = { value = "../../minimal-ui/themes/mui_2bpp.rs", relative = true }

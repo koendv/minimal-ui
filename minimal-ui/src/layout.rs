@@ -62,7 +62,10 @@ pub(crate) const fn control(x: i32, tw: i32, font: &Font) -> Layout {
 /// A scroll group: its rows, each laid out on its own.
 pub(crate) const fn layout<A: App>(it: &Item<A>, font: &Font, sw: i32, tw: i32) -> Layout {
     match *it {
-        Item::Label { x, .. } | Item::Text { x, .. } | Item::Icon { x, .. } | Item::Scroll { x, .. } => text(x as i32, tw),
+        // a picture: its region checked by check(), its tiles by tiles()
+        Item::Label { x, .. } | Item::Text { x, .. } | Item::Icon { x, .. } | Item::Scroll { x, .. } | Item::Picture { x, .. } => {
+            text(x as i32, tw)
+        }
         // across the screen, x from both edges; the bar from the edge
         Item::Button { x, width: Width::Full, .. } => {
             let x = x as i32;
@@ -79,10 +82,13 @@ pub(crate) const fn layout<A: App>(it: &Item<A>, font: &Font, sw: i32, tw: i32) 
             let (x, w) = (x as i32, width as i32);
             field(if tw < w { x + w - tw } else { x }, x, max(tw, w), 1)
         }
-        // as wide as the widest value, and a pixel
+        // as wide as the widest value, and a pixel; a plain decimal at the
+        // right
         Item::Number { x, min, max: mx, format, .. } => {
             let x = x as i32;
-            field(x, x, max(tw, font.text_width(number_wide(min, mx, format)) + 1), 1)
+            let w = max(tw, font.text_width(number_wide(min, mx, format)) + 1);
+            let right = matches!(format, Format::Decimal) && tw < w;
+            field(if right { x + w - 1 - tw } else { x }, x, w, 1)
         }
         Item::Char { x, .. } => {
             let x = x as i32;
@@ -104,7 +110,7 @@ pub(crate) const fn layout<A: App>(it: &Item<A>, font: &Font, sw: i32, tw: i32) 
             let track = ((if width == 0 { mx as i32 } else { width as i32 }) << sh) + 2;
             let mut w = track;
             if value {
-                w += 2 + font.text_width(digits(mx as i16)) + 1;
+                w += 2 + font.text_width(digits(mx)) + 1;
             }
             let mut l = field(tx + track + 2, x, w + 2 * BAR_MARGIN, 1);
             l.track = (tx, track);
@@ -113,25 +119,34 @@ pub(crate) const fn layout<A: App>(it: &Item<A>, font: &Font, sw: i32, tw: i32) 
     }
 }
 
-/// The digits of 0 ..= max, the widest: "9", "99", "999".
+/// The digits of 0 ..= max, the widest: "9", "99", ... "99999".
 pub(crate) const fn digits(max: i16) -> &'static str {
     if max < 10 {
         "9"
     } else if max < 100 {
         "99"
-    } else {
+    } else if max < 1000 {
         "999"
+    } else if max < 10000 {
+        "9999"
+    } else {
+        "99999"
     }
 }
 
-/// The widest value of a number, in its format: as many digits as max has
-/// (unsigned), a sign and as many as min and max have (signed), one or two
-/// (hexadecimal).
+/// The widest value of a number, in its format: as many digits as min and
+/// max have, with a sign if min is below 0 (a plain decimal of 0 and above
+/// has none, but keeps its place: the wider of + and -); hexadecimal, as
+/// many as max has.
 pub(crate) const fn number_wide(min: i16, max: i16, format: Format) -> &'static str {
     match format {
-        Format::Unsigned => digits(max),
-        Format::Signed => {
-            if big(min, max, 100) {
+        Format::Decimal | Format::Padded if min >= 0 => digits(max),
+        Format::Decimal | Format::Padded => {
+            if big(min, max, 10000) {
+                "+99999"
+            } else if big(min, max, 1000) {
+                "+9999"
+            } else if big(min, max, 100) {
                 "+999"
             } else if big(min, max, 10) {
                 "+99"
@@ -142,8 +157,12 @@ pub(crate) const fn number_wide(min: i16, max: i16, format: Format) -> &'static 
         Format::Hex => {
             if max < 16 {
                 "F"
-            } else {
+            } else if max < 0x100 {
                 "FF"
+            } else if max < 0x1000 {
+                "FFF"
+            } else {
+                "FFFF"
             }
         }
     }

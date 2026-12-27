@@ -7,6 +7,9 @@
 
 #![no_std]
 
+// the theme files name minimal_ui::, as in an application (default_theme)
+extern crate self as minimal_ui;
+
 #[cfg(feature = "sim")]
 extern crate std;
 
@@ -27,12 +30,12 @@ pub mod screen;
 pub mod sim;
 pub mod ui;
 
-/// The cluts of the two themes, light and dark, constants in flash: the
-/// file themes/default.rs, or the application's (MINIMAL_UI_THEME), made by
-/// tools/minimal-ui-theme from a TOML file (build.rs).
-pub mod theme {
-    use crate::clut::Clut;
-    include!(concat!(env!("OUT_DIR"), "/themes.rs"));
+/// The default theme, its colours and its inks (none): the file
+/// themes/default.rs, made by tools/minimal-ui-theme from default.toml.
+/// An application names it in `App`, `type Theme = DefaultTheme;`, or a
+/// theme of its own, a file of the tool in its sources.
+pub mod default_theme {
+    include!("../themes/default.rs");
 }
 
 /// The fonts of the crate: the controls (checkbox, radio button, the marks
@@ -52,11 +55,14 @@ pub mod fonts {
 
 pub use canvas::Canvas;
 pub use check::{check, check_layout};
-pub use clut::{Clut, PixelFormat, Rgb444, Rgb565};
+pub use clut::{Clut, PixelFormat, Placed, Rgb444, Rgb565, Theme, ink};
+pub use default_theme::Theme as DefaultTheme;
 pub use display::{Bus, Cmd, Controller, Display, Orientation, Panel, Request, SpiBus, expand};
 pub use font::Font;
 #[cfg(any(feature = "view", feature = "image"))]
 pub use menu::Print;
 pub use menu::{Memory, Menu};
+/// a picture's frame and inks (App::draw()): minimal-draw's
+pub use minimal_draw::ink::{Frame, Ink};
 pub use screen::{Screen, buffer_len, map_len, tx_len};
-pub use ui::{Action, App, Base, Edit, Event, Field, Form, Format, Item, Rows, Ui, Width, number};
+pub use ui::{Action, App, Base, Dirty, Edit, Event, Field, Form, Format, Item, Rows, Ui, Width, number};

@@ -92,13 +92,13 @@ pub enum Sel {
     Language,
 }
 
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, PartialEq)]
 pub enum Txt {
     Date,
     FreeRam,
 }
 
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, PartialEq)]
 pub enum No {}
 
 /// arm_can_tool's settings_struct, the fields of the menu
@@ -132,8 +132,8 @@ pub struct Settings {
     pub can1_log: bool,
     pub canfilter_enable: bool,
     pub screen_brightness: u8,
-    pub screen_rotation: u8,
-    pub screen_sleep_time: u8,
+    pub screen_rotation: i16,
+    pub screen_sleep_time: i16,
     pub swap_buttons: bool,
 }
 
@@ -199,12 +199,12 @@ impl core::fmt::Debug for Hook {
 /// hooks of the last update.
 pub struct Tool {
     pub settings: Settings,
-    pub preset: u8,
+    pub preset: i16,
     pub presets: [Option<Settings>; PRESETS],
     /// year (2 digits), month, day, hour, minutes: the board's clock
-    pub clock: [u8; 5],
+    pub clock: [i16; 5],
     /// the clock as the Clock form edits it
-    pub edit: [u8; 5],
+    pub edit: [i16; 5],
     /// the build date, as C's __DATE__
     pub date: &'static str,
     /// the free RAM in bytes, as the About form is entered
@@ -219,7 +219,7 @@ pub struct Tool {
     pub backlight: fn(u8),
     /// Brightness as the menu shows it: 16 levels, 0..15; the setting is
     /// LEVELS of the level, 1..255, perceptual
-    pub brightness: u8,
+    pub brightness: i16,
 }
 
 /// The brightness of a level 0..15, perceptual: of w = v + 1, a power of
@@ -244,7 +244,7 @@ pub const LEVELS: [u8; 16] = {
 };
 
 /// The level of a brightness 0..255: the nearest of LEVELS.
-pub const fn level(brightness: u8) -> u8 {
+pub const fn level(brightness: u8) -> i16 {
     let (mut best, mut k) = (0, 1);
     while k < LEVELS.len() {
         if LEVELS[k].abs_diff(brightness) < LEVELS[best].abs_diff(brightness) {
@@ -252,7 +252,7 @@ pub const fn level(brightness: u8) -> u8 {
         }
         k += 1;
     }
-    best as u8
+    best as i16
 }
 
 impl Tool {
@@ -292,7 +292,9 @@ impl App for Tool {
     type Txt = Txt;
     type Level = No;
     type List = No;
-    type Exit = ();
+    type Exit = No;
+    type Picture = No;
+    type Theme = minimal_ui::DefaultTheme;
     /// a five-way switch in arm_can_tool; touch here: select edits
     const EDIT: Edit = Edit::UpDown;
 
@@ -322,7 +324,7 @@ impl App for Tool {
         }
     }
 
-    fn num(&mut self, id: Num) -> &mut u8 {
+    fn num(&mut self, id: Num) -> &mut i16 {
         match id {
             Num::Brightness => &mut self.brightness,
             Num::Rotation => &mut self.settings.screen_rotation,
@@ -675,9 +677,9 @@ macro_rules! tool_ui {
                         Item::Label { x: 8, y: R[1], text: $t.display[1] },
                         Item::Bar { x: 152, y: R[1], id: Num::Brightness, min: 0, max: 15, step: 1, width: 74, scale: 1, wrap: false, value: false },
                         Item::Label { x: 8, y: R[2], text: $t.display[2] },
-                        Item::Number { x: num_x("9"), y: R[2], id: Num::Rotation, min: 0, max: 3, format: Format::Unsigned },
+                        Item::Number { x: num_x("9"), y: R[2], id: Num::Rotation, min: 0, max: 3, step: 1, wrap: true, format: Format::Decimal },
                         Item::Label { x: 8, y: R[3], text: $t.display[3] },
-                        Item::Number { x: num_x("99"), y: R[3], id: Num::Sleep, min: 0, max: 30, format: Format::Unsigned },
+                        Item::Number { x: num_x("99"), y: R[3], id: Num::Sleep, min: 0, max: 30, step: 1, wrap: false, format: Format::Decimal },
                         Item::Label { x: 8, y: R[4], text: $t.display[4] },
                         Item::Check { x: CHECK_X, y: R[4], id: Flag::SwapButtons, text: "" },
                         Item::Button { x: BACK_X, y: BACK, text: $t.back, action: Action::Back, width: Width::Full },
@@ -689,7 +691,7 @@ macro_rules! tool_ui {
                         Item::Label { x: 8, y: TITLE, text: $t.titles.settings },
                         Item::Button { x: 8, y: R[0], text: $t.settings[0], action: Action::Goto(Page::Clock), width: Width::Full },
                         Item::Label { x: 8, y: R[1], text: $t.settings[1] },
-                        Item::Number { x: num_x("99"), y: R[1], id: Num::Preset, min: 0, max: PRESETS as i16 - 1, format: Format::Unsigned },
+                        Item::Number { x: num_x("99"), y: R[1], id: Num::Preset, min: 0, max: PRESETS as i16 - 1, step: 1, wrap: true, format: Format::Decimal },
                         Item::Button { x: 8, y: R[2], text: $t.settings[2], action: Action::Goto(Page::Recalled), width: Width::Full },
                         Item::Button { x: 8, y: R[3], text: $t.settings[3], action: Action::Goto(Page::Stored), width: Width::Full },
                         Item::Button { x: 8, y: R[4], text: $t.settings[4], action: Action::Goto(Page::ResetDone), width: Width::Full },
@@ -750,15 +752,15 @@ macro_rules! tool_ui {
                     items: &[
                         Item::Label { x: 8, y: TITLE, text: $t.titles.clock },
                         Item::Label { x: 8, y: R[0], text: $t.clock[0] },
-                        Item::Number { x: num_x("99"), y: R[0], id: Num::Year, min: 0, max: 99, format: Format::Unsigned },
+                        Item::Number { x: num_x("99"), y: R[0], id: Num::Year, min: 0, max: 99, step: 1, wrap: true, format: Format::Padded },
                         Item::Label { x: 8, y: R[1], text: $t.clock[1] },
-                        Item::Number { x: num_x("99"), y: R[1], id: Num::Month, min: 1, max: 12, format: Format::Unsigned },
+                        Item::Number { x: num_x("99"), y: R[1], id: Num::Month, min: 1, max: 12, step: 1, wrap: true, format: Format::Padded },
                         Item::Label { x: 8, y: R[2], text: $t.clock[2] },
-                        Item::Number { x: num_x("99"), y: R[2], id: Num::Day, min: 1, max: 31, format: Format::Unsigned },
+                        Item::Number { x: num_x("99"), y: R[2], id: Num::Day, min: 1, max: 31, step: 1, wrap: true, format: Format::Padded },
                         Item::Label { x: 8, y: R[3], text: $t.clock[3] },
-                        Item::Number { x: num_x("99"), y: R[3], id: Num::Hour, min: 0, max: 23, format: Format::Unsigned },
+                        Item::Number { x: num_x("99"), y: R[3], id: Num::Hour, min: 0, max: 23, step: 1, wrap: true, format: Format::Padded },
                         Item::Label { x: 8, y: R[4], text: $t.clock[4] },
-                        Item::Number { x: num_x("99"), y: R[4], id: Num::Minutes, min: 0, max: 59, format: Format::Unsigned },
+                        Item::Number { x: num_x("99"), y: R[4], id: Num::Minutes, min: 0, max: 59, step: 1, wrap: true, format: Format::Padded },
                         Item::Button { x: 8, y: R[5], text: $t.clock[5], action: Action::Goto(Page::SetClock), width: Width::Full },
                         Item::Button { x: BACK_X, y: BACK, text: $t.back, action: Action::Back, width: Width::Full },
                     ],

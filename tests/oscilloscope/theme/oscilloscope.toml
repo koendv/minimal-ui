@@ -1,0 +1,34 @@
+# The theme of the oscilloscope example and of the test of the inks: the
+# default theme's roles, and two inks, for the pictures at 8 bpp.
+#
+# After a change: tools/minimal-ui-theme makes oscilloscope.rs anew,
+#   cargo run -- -o ../../tests/oscilloscope/theme/oscilloscope.rs ../../tests/oscilloscope/theme/oscilloscope.toml
+
+[light]
+status  = ["#212121", "#F5F5F5"]
+title   = ["#000000", "#F5F5F5"]
+content = ["#000000", "#F5F5F5"]
+back    = ["#000000", "#F5F5F5"]
+focus   = ["#FFFFFF", "#0077EE"]
+edit    = ["#000000", "#AACCFF"]
+button  = ["#000000", "#CCCCCC"]
+slider  = ["#000000", "#CCCCCC"]
+
+
+[light.inks]
+trace  = "#D02020"
+marker = "#208020"
+
+[dark]
+status  = ["#E0E0E0", "#121212"]
+title   = ["#FFFFFF", "#121212"]
+content = ["#FFFFFF", "#121212"]
+back    = ["#FFFFFF", "#121212"]
+focus   = ["#000000", "#AACCFF"]
+edit    = ["#FFFFFF", "#0077EE"]
+button  = ["#FFFFFF", "#666666"]
+slider  = ["#FFFFFF", "#666666"]
+
+[dark.inks]
+trace  = "#FF6060"
+marker = "#60D060"

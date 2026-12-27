@@ -1,0 +1,6 @@
+# generated: the IP's netlists by Gowin EDA (from the .ipc, or for
+# gorv32_min by GowinSynthesis), the ELFs by prog/build.sh
+ip/*/gowin_gorv32.v
+prog/*.elf
+designs/*/impl/
+designs/*/build.log

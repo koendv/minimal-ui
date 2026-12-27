@@ -34,15 +34,16 @@ enum Sel {
 enum List {
     L,
 }
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, PartialEq)]
 enum No {}
 
-/// U: the up/down edit mode, else select. n: the value of a byte field
-/// (a number, a character, a bar, an option); l: of a list line, len the
+/// U: the up/down edit mode, else select. n: the value of a number,
+/// a character or a bar; o: of an option; l: of a list line, len the
 /// length of its list.
 #[derive(Clone, Copy)]
 struct S<const U: bool> {
-    n: u8,
+    n: i16,
+    o: u8,
     l: u16,
     len: u16,
 }
@@ -55,14 +56,16 @@ impl<const U: bool> App for S<U> {
     type Txt = No;
     type Level = No;
     type List = List;
-    type Exit = ();
+    type Exit = No;
+    type Picture = No;
+    type Theme = minimal_ui::DefaultTheme;
     const EDIT: Edit = if U { Edit::UpDown } else { Edit::Select };
 
-    fn num(&mut self, _: Num) -> &mut u8 {
+    fn num(&mut self, _: Num) -> &mut i16 {
         &mut self.n
     }
     fn sel(&mut self, _: Sel) -> &mut u8 {
-        &mut self.n
+        &mut self.o
     }
     fn list_len(&mut self, _: List) -> u16 {
         self.len
@@ -86,12 +89,16 @@ fn after<const U: bool>(item: Item<S<U>>, v: u16, len: u16, events: &[Event]) ->
         map: Box::leak(vec![0u8; map_len(240, 30)].into_boxed_slice()),
     };
     let list = matches!(item, Item::ListLine { .. });
-    let mut st = if list { S::<U> { n: 0, l: v, len } } else { S::<U> { n: v as u8, l: 0, len } };
-    let mut m = Menu::new(&SCREEN, display, mem, ui);
+    let mut st = if list { S::<U> { n: 0, o: 0, l: v, len } } else { S::<U> { n: v as i16, o: v as u8, l: 0, len } };
+    let mut m: Menu<'_, _, _, _, 2> = Menu::new(&SCREEN, display, mem, ui);
     for &e in events {
         m.update(e, &mut st).unwrap();
     }
-    if list { st.l } else { st.n as u16 }
+    match item {
+        Item::ListLine { .. } => st.l,
+        Item::Option { .. } => st.o as u16,
+        _ => st.n as u16,
+    }
 }
 
 /// One step up or down by the keys of the mode.
@@ -106,7 +113,7 @@ fn step<const U: bool>(item: Item<S<U>>, v: u16, len: u16, up: bool) -> u16 {
 }
 
 const fn number<const U: bool>(min: i16, max: i16, format: Format) -> Item<S<U>> {
-    Item::Number { x: 8, y: 104, id: Num::N, min, max, format }
+    Item::Number { x: 8, y: 104, id: Num::N, min, max, step: 1, wrap: true, format }
 }
 const fn bar<const U: bool>(wrap: bool) -> Item<S<U>> {
     Item::Bar { x: 8, y: 104, id: Num::N, min: 2, max: 12, step: 5, width: 0, scale: 4, wrap, value: true }
@@ -117,19 +124,19 @@ type Case<const U: bool> = (&'static str, Item<S<U>>, u16, u16, bool, u16);
 
 /// The cases, each in both modes
 fn cases<const U: bool>() -> Vec<Case<U>> {
-    let s = |x: i8| x as u8 as u16;
+    let s = |x: i16| x as u16;
     let option: Item<S<U>> = Item::Option { x: 8, y: 104, id: Sel::O, width: 96, options: &["a", "b", "c"] };
     let list: Item<S<U>> = Item::ListLine { x: 8, y: 104, id: List::L, width: 96 };
     let ch: Item<S<U>> = Item::Char { x: 8, y: 104, id: Num::N };
     vec![
-        ("unsigned up", number(1, 9, Format::Unsigned), 5, 0, true, 6),
-        ("unsigned down", number(1, 9, Format::Unsigned), 5, 0, false, 4),
-        ("unsigned up past max", number(1, 9, Format::Unsigned), 9, 0, true, 1),
-        ("unsigned down past min", number(1, 9, Format::Unsigned), 1, 0, false, 9),
-        ("signed up across 0", number(-3, 3, Format::Signed), s(-1), 0, true, 0),
-        ("signed down across 0", number(-3, 3, Format::Signed), 0, 0, false, s(-1)),
-        ("signed up past max", number(-3, 3, Format::Signed), 3, 0, true, s(-3)),
-        ("signed down past min", number(-3, 3, Format::Signed), s(-3), 0, false, 3),
+        ("unsigned up", number(1, 9, Format::Decimal), 5, 0, true, 6),
+        ("unsigned down", number(1, 9, Format::Decimal), 5, 0, false, 4),
+        ("unsigned up past max", number(1, 9, Format::Decimal), 9, 0, true, 1),
+        ("unsigned down past min", number(1, 9, Format::Decimal), 1, 0, false, 9),
+        ("signed up across 0", number(-3, 3, Format::Decimal), s(-1), 0, true, 0),
+        ("signed down across 0", number(-3, 3, Format::Decimal), 0, 0, false, s(-1)),
+        ("signed up past max", number(-3, 3, Format::Decimal), 3, 0, true, s(-3)),
+        ("signed down past min", number(-3, 3, Format::Decimal), s(-3), 0, false, 3),
         ("hex up past max", number(0, 15, Format::Hex), 15, 0, true, 0),
         ("hex down past min", number(0, 15, Format::Hex), 0, 0, false, 15),
         ("char up, 9 to A", ch, b'9' as u16, 0, true, b'A' as u16),
@@ -149,6 +156,9 @@ fn cases<const U: bool>() -> Vec<Case<U>> {
         ("bar up off the grid, from the 2 shown, the nearer", bar(false), 4, 0, true, 7),
         ("bar down below min, from the 2 shown, held", bar(false), 0, 0, false, 2),
         ("bar down below min, from the 2 shown, wrapping", bar(true), 0, 0, false, 12),
+        ("bar past a byte, up", Item::Bar { x: 8, y: 104, id: Num::N, min: 0, max: 30000, step: 10000, width: 96, scale: 1, wrap: false, value: true }, 10000, 0, true, 20000),
+        ("bar past a byte, up past max, held", Item::Bar { x: 8, y: 104, id: Num::N, min: 0, max: 30000, step: 10000, width: 96, scale: 1, wrap: false, value: true }, 30000, 0, true, 30000),
+        ("bar past a byte, up past max, wrapping", Item::Bar { x: 8, y: 104, id: Num::N, min: 0, max: 30000, step: 10000, width: 96, scale: 1, wrap: true, value: true }, 30000, 0, true, 0),
         ("option up", option, 0, 0, true, 1),
         ("option up past the last", option, 2, 0, true, 0),
         ("option down past the first", option, 0, 0, false, 2),
@@ -183,13 +193,13 @@ fn a_step_in_the_up_down_mode() {
 
 #[test]
 fn select_steps_up_in_the_select_mode() {
-    assert_eq!(after::<false>(number(1, 9, Format::Unsigned), 5, 0, &[Event::Select]), 6);
+    assert_eq!(after::<false>(number(1, 9, Format::Decimal), 5, 0, &[Event::Select]), 6);
 }
 
 #[test]
 fn up_and_down_enter_the_edit_mode_in_the_up_down_mode() {
     // up enters the edit mode, next steps, down leaves it, next moves on
-    let item = number::<true>(1, 9, Format::Unsigned);
+    let item = number::<true>(1, 9, Format::Decimal);
     assert_eq!(after(item, 5, 0, &[Event::Up, Event::Next, Event::Down, Event::Next]), 6);
 }
 

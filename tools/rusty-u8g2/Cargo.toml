@@ -1,0 +1,10 @@
+[package]
+name = "rusty-u8g2"
+version = "0.1.0"
+edition.workspace = true
+license = "BSD-2-Clause"
+publish = false
+description = "A faithful port of u8g2's drawing primitives and of mui_2bpp's anti-aliased line and circle: the reference of the drawings of minimal-ui"
+
+[dev-dependencies]
+sha2 = "0.11.1"

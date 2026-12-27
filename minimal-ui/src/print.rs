@@ -62,6 +62,32 @@ pub fn braille(bitmap: &[u8], map: &[u8], s: &Screen, map_tile_row: u16, pixel_r
     Ok(())
 }
 
+/// Pixel row dy (0 to 3) of a braille line at 4 or 8 bpp, CLUT indices,
+/// into the cells, a cell 2 pixels: a dot where the level is 2/3 or full,
+/// none for 0 and 1/3. A role's codes 3 to 0 at its entries 4r to 4r + 3
+/// (clut_4(), clut_8()): a dot where the index modulo 4 is below 2.
+#[cfg(feature = "view")]
+pub fn braille_index_row<const BPP: u32>(row: &[u8], dy: usize, cells: &mut [u8]) {
+    let w = minimal_draw::ink::width::<BPP>(row.len());
+    for x in 0..w.min(2 * cells.len()) {
+        if minimal_draw::ink::get::<BPP>(row, x) & 2 == 0 {
+            cells[x >> 1] |= 1 << braille_bit(x & 1, dy);
+        }
+    }
+}
+
+/// The cells as a braille line, blank cells at the end left out; the
+/// cells cleared.
+#[cfg(feature = "view")]
+pub fn braille_line(cells: &mut [u8], out: &mut dyn Write) -> Result {
+    let end = cells.iter().rposition(|&c| c != 0).map_or(0, |i| i + 1);
+    for &c in &cells[..end] {
+        out.write_char(char::from_u32(0x2800 + c as u32).unwrap_or(' '))?;
+    }
+    cells.fill(0);
+    out.write_char('\n')
+}
+
 /// The frame before and after a PNM bitmap, to cut it from a console log.
 #[cfg(feature = "image")]
 pub const PNM_BEGIN: &str = "-- screen pnm --";
@@ -137,4 +163,25 @@ pub fn pnm_rows<F: PixelFormat>(
         }
     }
     Ok(())
+}
+
+/// A pixel row at 4 or 8 bpp, CLUT indices, as PNM values, as pnm_rows():
+/// each pixel's colour from the CLUT, the values by the pixel format F.
+#[cfg(feature = "image")]
+pub fn pnm_index_row<F: PixelFormat, const BPP: u32>(row: &[u8], width_px: usize, clut: &[u16], out: &mut dyn Write) -> Result {
+    let widest = width(F::MAXVAL);
+    let mut col = 0;
+    for x in 0..width_px {
+        for v in F::rgb(clut[minimal_draw::ink::get::<BPP>(row, x) as usize]) {
+            // a new line before 70 characters, counted as the widest value
+            if col + widest > 70 {
+                out.write_char('\n')?;
+                col = 0;
+            }
+            out.write_str(number(v as u32, Base::Dec, 1, &mut [0; 10]))?;
+            out.write_char(' ')?;
+            col += width(v);
+        }
+    }
+    out.write_char('\n')
 }

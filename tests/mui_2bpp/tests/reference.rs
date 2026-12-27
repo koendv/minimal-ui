@@ -6,7 +6,7 @@
 //! bitmap, the tile map, the stream to the ST7789, the text widths. And the
 //! scene in passes of one and two tile rows, the same as the full buffer.
 //! The colours mui_2bpp's, not the crate's: the theme themes/mui_2bpp.rs,
-//! as an application gives its own (.cargo/config.toml, MINIMAL_UI_THEME).
+//! as an application gives its own: a module, its type named in App.
 
 mod fonts {
     include!("../../../minimal-ui-demo/tests/fonts/noto_sc_24.rs");
@@ -18,7 +18,12 @@ use minimal_ui::clut::{expand_row_444, Clut, Rgb444};
 use minimal_ui::font::Font;
 use minimal_ui::roles::{self, mark_bar, reset_map};
 use minimal_ui::screen::{buffer_len, map_len, tx_len, Screen};
-use minimal_ui::theme;
+/// mui_2bpp's colours (minimal-ui/themes/mui_2bpp.rs); the cluts' values
+/// alone, not its type
+#[allow(dead_code)]
+mod theme {
+    include!("../../../minimal-ui/themes/mui_2bpp.rs");
+}
 
 const S: Screen = Screen::MUI_2BPP;
 const TEXT: Font = Font(&fonts::NOTO_SC_24);

@@ -1,0 +1,14 @@
+celis: us a line (of 50): angle, width; rows, Celis by steps, Celis true; Celis / rows
+celis:  0° w  3: rows 20.00 us, Celis 391.02 us, Celis true 379.76 us; 19.5, 18.9
+celis:  0° w  9: rows 27.98 us, Celis 411.20 us, Celis true 412.38 us; 14.6, 14.7
+celis:  0° w 17: rows 45.50 us, Celis 456.80 us, Celis true 456.82 us; 10.0, 10.0
+celis: 30° w  3: rows 131.28 us, Celis 506.70 us, Celis true 506.84 us; 3.8, 3.8
+celis: 30° w  9: rows 153.06 us, Celis 546.54 us, Celis true 545.18 us; 3.5, 3.5
+celis: 30° w 17: rows 174.48 us, Celis 611.48 us, Celis true 598.92 us; 3.5, 3.4
+celis: 45° w  3: rows 163.84 us, Celis 558.88 us, Celis true 559.26 us; 3.4, 3.4
+celis: 45° w  9: rows 174.30 us, Celis 621.08 us, Celis true 598.26 us; 3.5, 3.4
+celis: 45° w 17: rows 213.18 us, Celis 693.98 us, Celis true 657.64 us; 3.2, 3.0
+celis: 70° w  3: rows 195.62 us, Celis 684.78 us, Celis true 686.40 us; 3.5, 3.5
+celis: 70° w  9: rows 235.24 us, Celis 729.14 us, Celis true 729.78 us; 3.0, 3.1
+celis: 70° w 17: rows 245.40 us, Celis 799.98 us, Celis true 799.56 us; 3.2, 3.2
+celis: shown, rows at the top, Celis by steps, Celis true at the bottom

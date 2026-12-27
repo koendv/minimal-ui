@@ -1,0 +1,66 @@
+opt-level s:
+  the old arc, 8 bpp: bytes but the half turn 8d61d0db, all 0848cadf; stack 484 bytes
+    ring r  10 w  2        49724 cycles     776.9 us
+    ring r  40 w  6       196838 cycles    3075.6 us
+    ring r 100 w 12       506190 cycles    7909.2 us
+    ring r  30 w 60       223755 cycles    3496.2 us
+    dial r  10 w  2        55837 cycles     872.5 us
+    dial r  40 w  6       217551 cycles    3399.2 us
+    dial r 100 w 12       553110 cycles    8642.3 us
+    dial r  30 w 60       286036 cycles    4469.3 us
+    track r 112 w 16      573284 cycles    8957.6 us
+    gauge  45 deg         408449 cycles    6382.0 us
+    gauge  90 deg         473794 cycles    7403.0 us
+    gauge 135 deg         497747 cycles    7777.3 us
+    gauge 180 deg         527700 cycles    8245.3 us
+    gauge 225 deg         563747 cycles    8808.5 us
+    gauge 270 deg         628387 cycles    9818.5 us
+  the old arc, 4 bpp: bytes but the half turn 54f67f1c, all 09b5e275; stack 484 bytes
+    ring r  10 w  2        51770 cycles     808.9 us
+    ring r  40 w  6       203890 cycles    3185.8 us
+    ring r 100 w 12       517765 cycles    8090.1 us
+    ring r  30 w 60       226259 cycles    3535.3 us
+    dial r  10 w  2        57593 cycles     899.9 us
+    dial r  40 w  6       223865 cycles    3497.9 us
+    dial r 100 w 12       562428 cycles    8787.9 us
+    dial r  30 w 60       291626 cycles    4556.7 us
+    track r 112 w 16      587465 cycles    9179.1 us
+    gauge  45 deg         407514 cycles    6367.4 us
+    gauge  90 deg         475393 cycles    7428.0 us
+    gauge 135 deg         501119 cycles    7830.0 us
+    gauge 180 deg         534077 cycles    8345.0 us
+    gauge 225 deg         571657 cycles    8932.1 us
+    gauge 270 deg         639433 cycles    9991.1 us
+  the new arc, 8 bpp: bytes but the half turn 8d61d0db, all 244cb057; stack 532 bytes
+    ring r  10 w  2        46586 cycles     727.9 us
+    ring r  40 w  6       187951 cycles    2936.7 us
+    ring r 100 w 12       487079 cycles    7610.6 us
+    ring r  30 w 60       188408 cycles    2943.9 us
+    dial r  10 w  2        46217 cycles     722.1 us
+    dial r  40 w  6       182724 cycles    2855.1 us
+    dial r 100 w 12       469692 cycles    7338.9 us
+    dial r  30 w 60       215167 cycles    3362.0 us
+    track r 112 w 16      551408 cycles    8615.8 us
+    gauge  45 deg         181420 cycles    2834.7 us
+    gauge  90 deg         362504 cycles    5664.1 us
+    gauge 135 deg         391757 cycles    6121.2 us
+    gauge 180 deg         423230 cycles    6613.0 us
+    gauge 225 deg         458478 cycles    7163.7 us
+    gauge 270 deg         533661 cycles    8338.5 us
+  the new arc, 4 bpp: bytes but the half turn 54f67f1c, all 8c14f2ef; stack 532 bytes
+    ring r  10 w  2        46901 cycles     732.8 us
+    ring r  40 w  6       188442 cycles    2944.4 us
+    ring r 100 w 12       481761 cycles    7527.5 us
+    ring r  30 w 60       185418 cycles    2897.2 us
+    dial r  10 w  2        46677 cycles     729.3 us
+    dial r  40 w  6       184263 cycles    2879.1 us
+    dial r 100 w 12       466811 cycles    7293.9 us
+    dial r  30 w 60       215106 cycles    3361.0 us
+    track r 112 w 16      546000 cycles    8531.2 us
+    gauge  45 deg         177609 cycles    2775.1 us
+    gauge  90 deg         356975 cycles    5577.7 us
+    gauge 135 deg         387274 cycles    6051.2 us
+    gauge 180 deg         419855 cycles    6560.2 us
+    gauge 225 deg         453166 cycles    7080.7 us
+    gauge 270 deg         530354 cycles    8286.8 us
+flash, 8 and 4 bpp: the old arc 4584 bytes, the new 4524 bytes

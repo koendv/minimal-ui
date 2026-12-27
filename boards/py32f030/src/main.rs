@@ -575,7 +575,7 @@ where
     }
     let mem = Memory { bitmap, map };
     let mut state = Demo { language: 0, backlight: true, sleep: false, brightness: 8, speed: 1, stop_bits: 0, status: [5, 3, 3, 1, 0], vram };
-    let mut menu = Menu::new(&SCREEN, display, mem, &UI_EN);
+    let mut menu: Menu<'_, _, _, _, 2> = Menu::new(&SCREEN, display, mem, &UI_EN);
     if cfg!(feature = "bench") {
         MENU_BASE.store(cortex_m::register::msp::read() as usize, core::sync::atomic::Ordering::Relaxed);
         println!("menu: Menu {} bytes", core::mem::size_of_val(&menu));

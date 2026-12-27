@@ -35,14 +35,14 @@ enum Sel {
 enum List {
     L,
 }
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, PartialEq)]
 enum No {}
 
 #[derive(Clone, Copy, PartialEq, Debug)]
 struct S {
-    n: u8,
-    c: u8,
-    b: u8,
+    n: i16,
+    c: i16,
+    b: i16,
     o: u8,
     len: u16,
     l: u16,
@@ -56,10 +56,12 @@ impl App for S {
     type Txt = No;
     type Level = No;
     type List = List;
-    type Exit = ();
+    type Exit = No;
+    type Picture = No;
+    type Theme = minimal_ui::DefaultTheme;
     const EDIT: Edit = Edit::Select;
 
-    fn num(&mut self, id: Num) -> &mut u8 {
+    fn num(&mut self, id: Num) -> &mut i16 {
         match id {
             Num::N => &mut self.n,
             Num::C => &mut self.c,
@@ -84,7 +86,7 @@ static UI: Ui<S> = Ui {
     forms: &[Form {
         id: Page::Main,
         items: &[
-            Item::Number { x: 8, y: 72, id: Num::N, min: 1, max: 9, format: Format::Unsigned },
+            Item::Number { x: 8, y: 72, id: Num::N, min: 1, max: 9, step: 1, wrap: true, format: Format::Decimal },
             Item::Char { x: 8, y: 104, id: Num::C },
             Item::Bar { x: 8, y: 136, id: Num::B, min: 0, max: 50, step: 1, width: 0, scale: 1, wrap: false, value: false },
             Item::Option { x: 8, y: 168, id: Sel::O, width: 96, options: &["a", "b"] },
@@ -108,7 +110,7 @@ fn print(mut st: S) -> (S, Vec<String>) {
         bitmap: Box::leak(vec![0u8; buffer_len(240, 2)].into_boxed_slice()),
         map: Box::leak(vec![0u8; map_len(240, 2)].into_boxed_slice()),
     };
-    let mut m = Menu::new(&SCREEN, display, mem, &UI);
+    let mut m: Menu<'_, _, _, _, 2> = Menu::new(&SCREEN, display, mem, &UI);
     m.update(Event::Refresh, &mut st).unwrap();
     let mut out = String::new();
     m.print(Print::Braille, &mut st, &mut out).unwrap();
@@ -117,7 +119,7 @@ fn print(mut st: S) -> (S, Vec<String>) {
     (st, after)
 }
 
-const IN_RANGE: S = S { n: 5, c: b'A', b: 20, o: 1, len: 3, l: 2 };
+const IN_RANGE: S = S { n: 5, c: b'A' as i16, b: 20, o: 1, len: 3, l: 2 };
 
 #[test]
 fn values_in_range_name_nothing() {

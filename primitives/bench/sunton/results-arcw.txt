@@ -1,0 +1,68 @@
+# key q, arcw_step.rs: the build at opt-level s (CARGO_PROFILE_RELEASE_OPT_LEVEL=s cargo build --release)
+arcw: us a draw (of 20), the best of 3; stack bytes; checksums but the half turn and of all frames (as the Nucleo's)
+arcw: the old arc, 8 bpp: bytes but the half turn 8d61d0db, all 0848cadf; stack 372 bytes
+arcw:     ring r  10 w  2        181.55 us
+arcw:     ring r  40 w  6        730.90 us
+arcw:     ring r 100 w 12       1897.05 us
+arcw:     ring r  30 w 60        838.55 us
+arcw:     dial r  10 w  2        207.90 us
+arcw:     dial r  40 w  6        820.25 us
+arcw:     dial r 100 w 12       2108.10 us
+arcw:     dial r  30 w 60       1076.95 us
+arcw:     track r 112 w 16      2130.00 us
+arcw:     gauge  45 deg         1563.30 us
+arcw:     gauge  90 deg         1814.50 us
+arcw:     gauge 135 deg         1887.80 us
+arcw:     gauge 180 deg         2001.80 us
+arcw:     gauge 225 deg         2108.90 us
+arcw:     gauge 270 deg         2376.70 us
+arcw: the old arc, 4 bpp: bytes but the half turn 54f67f1c, all 09b5e275; stack 372 bytes
+arcw:     ring r  10 w  2        185.40 us
+arcw:     ring r  40 w  6        734.00 us
+arcw:     ring r 100 w 12       1886.95 us
+arcw:     ring r  30 w 60        846.65 us
+arcw:     dial r  10 w  2        211.00 us
+arcw:     dial r  40 w  6        823.55 us
+arcw:     dial r 100 w 12       2085.75 us
+arcw:     dial r  30 w 60       1091.55 us
+arcw:     track r 112 w 16      2156.05 us
+arcw:     gauge  45 deg         1561.90 us
+arcw:     gauge  90 deg         1810.50 us
+arcw:     gauge 135 deg         1892.70 us
+arcw:     gauge 180 deg         2013.50 us
+arcw:     gauge 225 deg         2120.00 us
+arcw:     gauge 270 deg         2385.00 us
+arcw: the new arc, 8 bpp: bytes but the half turn 8d61d0db, all 244cb057; stack 388 bytes
+arcw:     ring r  10 w  2        153.45 us
+arcw:     ring r  40 w  6        632.50 us
+arcw:     ring r 100 w 12       1664.30 us
+arcw:     ring r  30 w 60        620.20 us
+arcw:     dial r  10 w  2        153.40 us
+arcw:     dial r  40 w  6        620.00 us
+arcw:     dial r 100 w 12       1624.50 us
+arcw:     dial r  30 w 60        716.60 us
+arcw:     track r 112 w 16      1864.45 us
+arcw:     gauge  45 deg          610.40 us
+arcw:     gauge  90 deg         1241.40 us
+arcw:     gauge 135 deg         1341.25 us
+arcw:     gauge 180 deg         1443.25 us
+arcw:     gauge 225 deg         1552.65 us
+arcw:     gauge 270 deg         1827.20 us
+arcw: the new arc, 4 bpp: bytes but the half turn 54f67f1c, all 8c14f2ef; stack 388 bytes
+arcw:     ring r  10 w  2        159.80 us
+arcw:     ring r  40 w  6        648.00 us
+arcw:     ring r 100 w 12       1693.35 us
+arcw:     ring r  30 w 60        640.25 us
+arcw:     dial r  10 w  2        158.50 us
+arcw:     dial r  40 w  6        633.30 us
+arcw:     dial r 100 w 12       1634.65 us
+arcw:     dial r  30 w 60        745.05 us
+arcw:     track r 112 w 16      1937.90 us
+arcw:     gauge  45 deg          616.70 us
+arcw:     gauge  90 deg         1253.80 us
+arcw:     gauge 135 deg         1367.25 us
+arcw:     gauge 180 deg         1480.35 us
+arcw:     gauge 225 deg         1595.65 us
+arcw:     gauge 270 deg         1875.00 us
+arcw: done
+arcw: flash, 8 and 4 bpp: the old arc 5346 bytes, the new 5210 bytes

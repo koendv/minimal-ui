@@ -1,0 +1,29 @@
+[package]
+name = "dial-sunton"
+version = "0.0.0"
+description = "The primitives (the dial, the thin circle, the thick line, Celis's line, the Bézier) on the Sunton ESP32-2424S012: a ring drawn once, the arc set by a finger, only the change redrawn"
+edition = "2024"
+license = "MIT-0"
+publish = false
+
+[workspace]
+
+[dependencies]
+primitives = { path = "../..", features = ["levels3", "celis"] }
+minimal-draw = { path = "../../../minimal-draw" }
+minimal-ui = { path = "../../../minimal-ui" }
+cst816t = { path = "../../../cst816t" }
+esp-hal = { version = "1.2.3", features = ["esp32c3", "unstable"] }
+esp-bootloader-esp-idf = { version = "0.6.0", features = ["esp32c3"] }
+esp-backtrace = { version = "0.20.0", features = ["esp32c3", "panic-handler", "println"] }
+esp-println = { version = "0.18.0", features = ["esp32c3"] }
+embedded-hal = "1.0"
+
+[profile.release]
+opt-level = 3
+debug = 2
+lto = "fat"
+codegen-units = 1
+
+[profile.dev]
+opt-level = "s"

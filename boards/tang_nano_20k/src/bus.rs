@@ -6,7 +6,8 @@
 //! is full (16 cycles a byte at 27 MHz). With the feature clut-dma a
 //! request goes to clut_dma (Bus::start()): the stream of spi_lcd from the
 //! engine, the engine reading the bitmap, the tile map and the clut of the
-//! request where they are; flush() waits for DONE.
+//! request where they are; at 4 and 8 bpp a strip of CLUT indices and its
+//! CLUT, no tile map (Bus::start_index()); flush() waits for DONE.
 //!
 //! Chip select low for a transfer, high between them, as the C firmware:
 //! the display stays black with chip select low all the time. DC and CS_N
@@ -15,7 +16,7 @@
 use crate::hw::*;
 use minimal_ui::Bus;
 #[cfg(feature = "clut-dma")]
-use minimal_ui::{PixelFormat, Request};
+use minimal_ui::{PixelFormat, Request, display::IndexRequest};
 
 // SPI_CTRL
 const DC: u32 = 1;
@@ -31,8 +32,12 @@ const ON: u32 = RST_N | BL | 128 << 8;
 // DMA_CTRL, DMA_STATUS
 #[cfg(feature = "clut-dma")]
 const START: u32 = 1;
+/// CTRL NO_MAP: no tile map, at 4 and 8 bpp
 #[cfg(feature = "clut-dma")]
-const BPP2: u32 = 0x40;
+const NO_MAP: u32 = 0x20;
+/// CTRL DEPTH, bits 7:6: 0 1 bpp, 1 2 bpp, 2 4 bpp, 3 8 bpp
+#[cfg(feature = "clut-dma")]
+const DEPTH: u32 = 6;
 #[cfg(feature = "clut-dma")]
 const DONE: u32 = 2;
 #[cfg(feature = "clut-dma")]
@@ -159,7 +164,28 @@ impl Bus for FpgaBus {
         wr(DMA_LINE_STRIDE, r.stride as u32);
         wr(DMA_SIZE, (r.height as u32) << 16 | r.width as u32);
         core::sync::atomic::compiler_fence(core::sync::atomic::Ordering::SeqCst);
-        wr(DMA_CTRL, format << 1 | BPP2 | START);
+        wr(DMA_CTRL, format << 1 | 1 << DEPTH | START);
+        self.streaming = true;
+        self.requests += 1;
+        Ok(())
+    }
+
+    /// The request to clut_dma at 4 or 8 bits a pixel, the window set: as
+    /// start(), no tile map (NO_MAP, MAP_START and MAP_NIBBLE not written),
+    /// DEPTH 2 at 4 bpp, 3 at 8 bpp.
+    #[cfg(feature = "clut-dma")]
+    fn start_index<F: PixelFormat, const BPP: u32>(&mut self, r: &IndexRequest<BPP>) -> Result<(), BusError> {
+        // FORMAT: 0 RGB565, 1 RGB444
+        let format = if F::COLMOD == 0x03 { 1 } else { 0 };
+        let depth = if BPP == 8 { 3 } else { 2 };
+        spi_wait();
+        wr(SPI_CTRL, ON | DC | STREAM);
+        wr(DMA_FB_START, r.bitmap.as_ptr() as u32);
+        wr(DMA_CLUT, r.clut.as_ptr() as u32);
+        wr(DMA_LINE_STRIDE, r.stride as u32);
+        wr(DMA_SIZE, (r.height as u32) << 16 | r.width as u32);
+        core::sync::atomic::compiler_fence(core::sync::atomic::Ordering::SeqCst);
+        wr(DMA_CTRL, format << 1 | NO_MAP | depth << DEPTH | START);
         self.streaming = true;
         self.requests += 1;
         Ok(())

@@ -8,6 +8,7 @@ publish = false
 
 [dependencies]
 minimal-ui = { path = "../../minimal-ui" }
+minimal-draw = { path = "../../minimal-draw", optional = true }
 cst816t = { path = "../../cst816t" }
 touch-nav = { path = "../../touch-nav" }
 esp-hal = { version = "1.2.3", features = ["esp32c3", "unstable"] }
@@ -43,6 +44,14 @@ flip = []
 # the demo menu adapted to the round panel by SKILL.md and STYLE.md
 # (src/round.rs)
 round = []
+# the menu at 4 or 8 bits a pixel, in strips of STRIP pixel rows (STRIP in
+# the environment at build time, default 8); without either, 2 bpp
+bpp4 = []
+bpp8 = []
+# the oscilloscope (tests/oscilloscope/scope.rs) in place of the demo, in its
+# round layout (scope.rs's feature round), at 8 or 4 bpp (bpp8, bpp4), else
+# 2 bpp; its theme, the oscilloscope's; the fonts of its forms only
+picture = ["dep:minimal-draw", "round"]
 
 [profile.release]
 # size first (INTENT.md, the limits); for speed, the whole firmware at

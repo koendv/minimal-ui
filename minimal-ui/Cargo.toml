@@ -19,8 +19,11 @@ view = []
 image = []
 # the passes to an engine of the board, as clut_dma: Bus::start(), which a
 # board's bus overrides; ping-pong with a bitmap of two tile rows; the
-# cluts aligned to 128 bytes in the section .clut (DESIGN.md, clut-dma)
-clut-dma = []
+# cluts and CLUTs aligned to their size rounded up, 64 to 512 bytes, in the
+# section .clut (DESIGN.md, clut-dma)
+clut-dma = ["minimal-display/clut-dma"]
 
 [dependencies]
+minimal-display = { path = "../minimal-display" }
+minimal-draw = { path = "../minimal-draw" }
 embedded-hal = "1.0"

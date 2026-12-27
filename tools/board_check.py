@@ -15,6 +15,9 @@ same as the last frame.
 The about form shows the board's own display memory, not the reference's
 14.6 KB: while it is on the screen (from "the about form" to the next
 whole screen) the screen is not compared, only the tile rows written.
+BOARD_DEPTH=8 or 4: the board built at 8 or 4 bpp, against
+tests/ref/data/demo8.txt or demo4.txt, the key t (the dark theme) after
+the demo's keys, as tests/demo.rs.
 Needs pyserial. The board is reset by RTS (the ESP32), or by the command
 in BOARD_RESET (the Nucleo-G0B1RE).
 
@@ -31,6 +34,10 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 # the keys of tests/demo.rs: n next, p prev, s select, u up, d down, 1 2 the
 # status changes
 KEYS = "npsssnsnuud" + "1" + "nnsnsuunnspsnn" + "2" + "snsns"
+# the depth of the board's build: 2, or 8 or 4, the dark theme last
+DEPTH = os.environ.get("BOARD_DEPTH", "2")
+if DEPTH != "2":
+    KEYS += "t"
 # the RAM row of the screen's top: the ST7789 240 x 280, 20; the GC9A01, 0
 Y_OFFSET = int(os.environ.get("BOARD_Y_OFFSET", "20"))
 
@@ -118,7 +125,7 @@ def main():
         print(wait(i, 300))
     log.close()
 
-    want = [l.split(" ", 4) for l in open(os.path.join(ROOT, "tests", "ref", "data", "demo.txt"), encoding="utf-8").read().splitlines()]
+    want = [l.split(" ", 4) for l in open(os.path.join(ROOT, "tests", "ref", "data", "demo.txt" if DEPTH == "2" else f"demo{DEPTH}.txt"), encoding="utf-8").read().splitlines()]
     m = St7789()
     frames = []
     for line in open(logpath):

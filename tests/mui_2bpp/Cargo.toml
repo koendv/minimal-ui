@@ -1,7 +1,7 @@
 # The tests of minimal-ui against mui_2bpp, in mui_2bpp's colours: the
-# theme as an application gives it, MINIMAL_UI_THEME (.cargo/config.toml)
-# naming minimal-ui/themes/mui_2bpp.rs. Not in the workspace, whose builds
-# have the default theme: cargo test, and cargo test --features clut-dma.
+# theme as an application gives it, minimal-ui/themes/mui_2bpp.rs a module
+# of the tests, its type named in App. cargo test -p minimal-ui-mui2bpp,
+# and with --features clut-dma.
 [package]
 name = "minimal-ui-mui2bpp"
 version = "0.0.0"

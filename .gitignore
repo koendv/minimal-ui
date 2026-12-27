@@ -1,3 +1,6 @@
 /target
 .resume
 __pycache__/
+target/
+primitives/bench/nucleo/obj/
+primitives/bench/lvgl/obj-*/

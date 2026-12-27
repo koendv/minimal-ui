@@ -1,0 +1,11 @@
+// Tang Nano 20K: the pins of clut-dma's GoRV32 build
+IO_LOC "clk27" 4;
+IO_PORT "clk27" IO_TYPE=LVCMOS33 PULL_MODE=UP;
+IO_LOC "btn_s1" 88;
+IO_PORT "btn_s1" IO_TYPE=LVCMOS33;
+IO_LOC "led_run_n" 15;
+IO_PORT "led_run_n" IO_TYPE=LVCMOS33 DRIVE=8;
+IO_LOC "led_err_n" 16;
+IO_PORT "led_err_n" IO_TYPE=LVCMOS33 DRIVE=8;
+IO_LOC "uart_tx" 69;
+IO_PORT "uart_tx" IO_TYPE=LVCMOS33;

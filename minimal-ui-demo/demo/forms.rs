@@ -32,12 +32,12 @@ enum Sel {
     Speed,
     StopBits,
 }
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, PartialEq)]
 enum Txt {
     Vram,
 }
-#[derive(Clone, Copy)]
-enum NoList {}
+#[derive(Clone, Copy, PartialEq)]
+enum No {}
 #[derive(Clone, Copy)]
 enum Level {
     Signal,
@@ -52,7 +52,7 @@ struct Demo {
     language: u8,
     backlight: bool,
     sleep: bool,
-    brightness: u8,
+    brightness: i16,
     speed: u8,
     stop_bits: u8,
     /// battery, signal, wifi, bluetooth, warning
@@ -72,8 +72,10 @@ impl App for Demo {
     type Sel = Sel;
     type Txt = Txt;
     type Level = Level;
-    type List = NoList;
-    type Exit = ();
+    type List = No;
+    type Exit = No;
+    type Picture = No;
+    type Theme = minimal_ui::DefaultTheme;
     // no edit mode: select steps a value, up and down step it; a touch panel
     // as five keys (tap, drags up, down, left, right), mui_2bpp's UpDown
     // tested by mui_test
@@ -85,7 +87,7 @@ impl App for Demo {
             Flag::Sleep => &mut self.sleep,
         }
     }
-    fn num(&mut self, id: Num) -> &mut u8 {
+    fn num(&mut self, id: Num) -> &mut i16 {
         match id {
             Num::Brightness => &mut self.brightness,
         }

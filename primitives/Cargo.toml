@@ -1,0 +1,40 @@
+[package]
+name = "primitives"
+version = "0.0.0"
+description = "Graphics primitives in integer math, anti-aliased, into a frame buffer of a byte a pixel: the thick circle, the dial, the thick line, Celis's line, the quadratic Bézier"
+edition = "2024"
+license = "MIT-0 AND MIT"
+publish = false
+
+[features]
+# the ring's 3 levels by compares; else 15, by a multiply
+levels3 = []
+# Celis's line: needs nano9_raster's Line, LineAa and Spanner
+celis = ["dep:nano9_raster"]
+
+[dependencies]
+nano9_raster = { version = "0.1.0", default-features = false, features = ["line", "aa", "fill", "inclusive"], optional = true }
+
+[dev-dependencies]
+nano9_raster = { version = "0.1.0", default-features = false, features = ["line", "aa", "fill", "inclusive", "celis"] }
+
+[[test]]
+name = "celis"
+required-features = ["celis", "levels3"]
+
+[[example]]
+name = "celis"
+required-features = ["celis"]
+
+[workspace]
+members = [".", "ffi"]
+
+[profile.release]
+opt-level = "s"
+lto = true
+codegen-units = 1
+panic = "abort"
+debug = true
+
+[profile.dev]
+panic = "abort"

@@ -26,7 +26,7 @@ enum Page {
 enum Level {
     Battery,
 }
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, PartialEq)]
 enum No {}
 
 struct State;
@@ -40,6 +40,8 @@ impl App for State {
     type Level = Level;
     type List = No;
     type Exit = ();
+    type Picture = No;
+    type Theme = minimal_ui::DefaultTheme;
     const EDIT: Edit = Edit::Select;
 
     fn level(&mut self, _id: Level) -> u8 {
@@ -81,7 +83,7 @@ fn start(screen: &'static Screen, ui: &'static Ui<State>) -> (M, Rc<RefCell<Mode
     let y_off = display.panel.y_offset as usize;
     let bitmap = Box::leak(vec![0u8; buffer_len(screen.width_px, 1)].into_boxed_slice());
     let map = Box::leak(vec![0u8; map_len(screen.width_px, 1)].into_boxed_slice());
-    let mut menu = Menu::new(screen, display, Memory { bitmap, map }, ui);
+    let mut menu: Menu<'_, _, _, _, 2> = Menu::new(screen, display, Memory { bitmap, map }, ui);
     menu.update(Event::Refresh, &mut State).unwrap();
     m.borrow_mut().take_rows();
     (menu, m, y_off)

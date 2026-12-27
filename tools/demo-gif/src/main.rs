@@ -53,7 +53,7 @@ fn main() {
     };
     // the PY32F030's display memory, as its About form shows it
     let mut state = Demo { language: 0, backlight: true, sleep: false, brightness: 8, speed: 1, stop_bits: 0, status: [5, 3, 3, 1, 0], vram: 1215 };
-    let mut menu = Menu::new(&SCREEN, display, mem, &UI_EN);
+    let mut menu: Menu<'_, _, _, _, 2> = Menu::new(&SCREEN, display, mem, &UI_EN);
     menu.update(Event::Refresh, &mut state).unwrap();
     // English: the walk, then Language to Chinese; Chinese: the walk, then back
     let mut keys: Vec<(Option<Event>, u32)> = vec![(None, 1500)];

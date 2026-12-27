@@ -33,6 +33,11 @@ default = ["clut-dma"]
 # a bitmap of the whole screen, 30 tile rows; without it two tile rows (with
 # clut-dma two halves in ping-pong)
 full = []
+# the menu at 4 or 8 bits a pixel, strips of STRIP pixel rows (STRIP in the
+# environment at build time, default 8): by clut_dma, two in ping-pong, or
+# in software (--no-default-features), one
+bpp4 = []
+bpp8 = []
 # Chinese; without it English: one translation a build, the text font of
 # that translation alone
 zh = []

@@ -1,0 +1,15 @@
+touch: Cst816D
+lines: us a line (of 50): angle, width, rows, Murphy, Murphy / rows, frames equal
+lines:  0° w  2: rows 58.06 us, Murphy 249.22 us, 4.29, equal
+lines:  0° w  8: rows 66.22 us, Murphy 474.64 us, 7.16, equal
+lines:  0° w 16: rows 84.58 us, Murphy 780.40 us, 9.22, equal
+lines: 30° w  2: rows 122.40 us, Murphy 261.22 us, 2.13, equal
+lines: 30° w  8: rows 161.42 us, Murphy 517.90 us, 3.20, equal
+lines: 30° w 16: rows 168.80 us, Murphy 858.10 us, 5.08, equal
+lines: 45° w  2: rows 123.22 us, Murphy 274.60 us, 2.22, equal
+lines: 45° w  8: rows 161.32 us, Murphy 544.44 us, 3.37, equal
+lines: 45° w 16: rows 205.62 us, Murphy 935.66 us, 4.55, equal
+lines: 70° w  2: rows 186.96 us, Murphy 231.92 us, 1.24, equal
+lines: 70° w  8: rows 226.60 us, Murphy 452.50 us, 1.99, equal
+lines: 70° w 16: rows 263.74 us, Murphy 750.28 us, 2.84, equal
+lines: the fan, 24 lines by rows, drawn 3546 us

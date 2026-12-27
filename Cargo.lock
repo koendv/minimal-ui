@@ -237,10 +237,23 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "5d15f86d12da44cd8d4ec3c73984537eb7f4cadcb9776a575a0a8a05ca11005c"
 
 [[package]]
+name = "minimal-display"
+version = "0.0.0"
+dependencies = [
+ "embedded-hal",
+]
+
+[[package]]
+name = "minimal-draw"
+version = "0.0.0"
+
+[[package]]
 name = "minimal-ui"
 version = "0.0.0"
 dependencies = [
  "embedded-hal",
+ "minimal-display",
+ "minimal-draw",
 ]
 
 [[package]]
@@ -258,6 +271,23 @@ dependencies = [
  "freetype-rs",
  "sha2",
  "ureq",
+]
+
+[[package]]
+name = "minimal-ui-mui2bpp"
+version = "0.0.0"
+dependencies = [
+ "minimal-ui",
+ "sha2",
+]
+
+[[package]]
+name = "minimal-ui-oscilloscope"
+version = "0.0.0"
+dependencies = [
+ "minimal-draw",
+ "minimal-ui",
+ "sha2",
 ]
 
 [[package]]
@@ -360,6 +390,13 @@ dependencies = [
  "ring",
  "rustls-pki-types",
  "untrusted",
+]
+
+[[package]]
+name = "rusty-u8g2"
+version = "0.1.0"
+dependencies = [
+ "sha2",
 ]
 
 [[package]]

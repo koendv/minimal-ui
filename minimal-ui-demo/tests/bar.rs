@@ -29,12 +29,12 @@ enum Page {
 enum Num {
     N,
 }
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, PartialEq)]
 enum No {}
 
 /// U: the up/down edit mode, else select. changes: the calls of changed().
 struct S<const U: bool> {
-    n: u8,
+    n: i16,
     changes: u8,
 }
 
@@ -46,16 +46,18 @@ impl<const U: bool> App for S<U> {
     type Txt = No;
     type Level = No;
     type List = No;
-    type Exit = ();
+    type Exit = No;
+    type Picture = No;
+    type Theme = minimal_ui::DefaultTheme;
     const EDIT: Edit = if U { Edit::UpDown } else { Edit::Select };
 
-    fn num(&mut self, _id: Num) -> &mut u8 {
+    fn num(&mut self, _id: Num) -> &mut i16 {
         &mut self.n
     }
     fn changed(&mut self, field: Field<Self>) {
         if matches!(field, Field::Num(Num::N)) {
             // the menu writes grid values only
-            assert!((10..=250).contains(&self.n) && self.n.is_multiple_of(10), "written {}", self.n);
+            assert!((10..=250).contains(&self.n) && self.n % 10 == 0, "written {}", self.n);
             self.changes += 1;
         }
     }
@@ -97,13 +99,13 @@ fn menu<const U: bool>(ui: &'static Ui<S<U>>, st: &mut S<U>) -> (Rc<RefCell<Mode
         bitmap: Box::leak(vec![0u8; buffer_len(240, 30)].into_boxed_slice()),
         map: Box::leak(vec![0u8; map_len(240, 30)].into_boxed_slice()),
     };
-    let mut m = Menu::new(&SCREEN, display, mem, ui);
+    let mut m: Menu<'_, _, _, _, 2> = Menu::new(&SCREEN, display, mem, ui);
     m.update(Event::Refresh, st).unwrap();
     (model, m)
 }
 
 /// The byte after each event, from n; and the calls of changed().
-fn run<const U: bool>(ui: &'static Ui<S<U>>, n: u8, events: &[Event]) -> (Vec<u8>, u8) {
+fn run<const U: bool>(ui: &'static Ui<S<U>>, n: i16, events: &[Event]) -> (Vec<i16>, u8) {
     let mut st = S::<U> { n, changes: 0 };
     let (_, mut m) = menu(ui, &mut st);
     let v = events

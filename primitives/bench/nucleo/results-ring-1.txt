@@ -1,0 +1,36 @@
+levels 15, opt-level s: the ring's code 874 bytes
+  ring                 lit px      ring    floor  ceiling     /px  fl/px  ce/px  checksum
+  r 10, w 2               196     42713    15197    56026   217.9   77.5  285.8  f3f139ed
+  r 40, w 5              1476    101904    18717   641778    69.0   12.7  434.8  8cec3d35
+  r 100, w 12, pixel     8112    243878    30096  3639370    30.1    3.7  448.6  80ba6475
+  r 100, w 12, corner    8108    242737    29894  3639825    29.9    3.7  448.9  bfdf7f95
+  disc r 30             11513    124372    31385  1258130    10.8    2.7  109.3  f919086a
+  a row missing the ring: 91.9 cycles
+  r 100, w 12: 3.811 ms; the ring 92 bytes; stack 368 bytes
+levels 15, opt-level 3: the ring's code 1718 bytes
+  ring                 lit px      ring    floor  ceiling     /px  fl/px  ce/px  checksum
+  r 10, w 2               196     37844    14494    55891   193.1   73.9  285.2  f3f139ed
+  r 40, w 5              1476     96203    18014   637835    65.2   12.2  432.1  8cec3d35
+  r 100, w 12, pixel     8112    231560    29366  3612554    28.5    3.6  445.3  80ba6475
+  r 100, w 12, corner    8108    230429    29174  3612992    28.4    3.6  445.6  bfdf7f95
+  disc r 30             11513    117538    30603  1258660    10.2    2.7  109.3  f919086a
+  a row missing the ring: 69.9 cycles
+  r 100, w 12: 3.618 ms; the ring 92 bytes; stack 340 bytes
+levels 3, opt-level s: the ring's code 934 bytes
+  ring                 lit px      ring    floor  ceiling     /px  fl/px  ce/px  checksum
+  r 10, w 2               164     41208    14374    62114   251.3   87.6  378.7  2aac508d
+  r 40, w 5              1412    100113    17870   741642    70.9   12.7  525.2  f527b665
+  r 100, w 12, pixel     7968    241195    29162  4262857    30.3    3.7  535.0  b6d0b695
+  r 100, w 12, corner    7940    239354    28838  4262782    30.1    3.6  536.9  04c12eed
+  disc r 30             11441    121995    30437  1424295    10.7    2.7  124.5  ca473a8e
+  a row missing the ring: 87.9 cycles
+  r 100, w 12: 3.769 ms; the ring 92 bytes; stack 340 bytes
+levels 3, opt-level 3: the ring's code 1772 bytes
+  ring                 lit px      ring    floor  ceiling     /px  fl/px  ce/px  checksum
+  r 10, w 2               164     37991    15081    64432   231.7   92.0  392.9  2aac508d
+  r 40, w 5              1412     95743    18571   778688    67.8   13.2  551.5  f527b665
+  r 100, w 12, pixel     7968    229274    29898  4497703    28.8    3.8  564.5  b6d0b695
+  r 100, w 12, corner    7940    228041    29558  4497900    28.7    3.7  566.5  04c12eed
+  disc r 30             11441    115994    31241  1498743    10.1    2.7  131.0  ca473a8e
+  a row missing the ring: 72.9 cycles
+  r 100, w 12: 3.582 ms; the ring 92 bytes; stack 336 bytes

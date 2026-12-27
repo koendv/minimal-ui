@@ -1,0 +1,16 @@
+opt-level s: WuRing::draw 1582 bytes
+  ring         lit px      Ring       Wu Wu, halves  Wu/Ring halves  differ  checksums Ring, Wu
+  r 10, w 2       164     46451    12284    20762     0.26   0.45      4  2aac508d 9750004d
+  r 40, w 5      1412    108887    46959    75237     0.43   0.69     40  f527b665 1dae2345
+  r 100, w 12    7968    257399   139287   210748     0.54   0.82     80  b6d0b695 0abad115
+  disc r 30     11441    129589    72633   100218     0.56   0.77     16  ca473a8e 3081ae0e
+  largest difference 1 level(s); Wu halves against the mirrored Wu: 0 frames differ; stack 460 bytes
+  r 100, w 12: Ring 4.02 ms, Wu 2.18 ms, Wu halves 3.29 ms
+opt-level 3: WuRing::draw 2244 bytes
+  ring         lit px      Ring       Wu Wu, halves  Wu/Ring halves  differ  checksums Ring, Wu
+  r 10, w 2       164     40300    12093    20117     0.30   0.50      4  2aac508d 9750004d
+  r 40, w 5      1412     97818    44806    71679     0.46   0.73     40  f527b665 1dae2345
+  r 100, w 12    7968    230562   128069   196172     0.56   0.85     80  b6d0b695 0abad115
+  disc r 30     11441    114803    68641    94622     0.60   0.82     16  ca473a8e 3081ae0e
+  largest difference 1 level(s); Wu halves against the mirrored Wu: 0 frames differ; stack 432 bytes
+  r 100, w 12: Ring 3.60 ms, Wu 2.00 ms, Wu halves 3.07 ms

@@ -51,7 +51,7 @@ enum Sel {
     /// the list's choice, for the reference's radio rows
     M,
 }
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, PartialEq)]
 enum Txt {}
 #[derive(Clone, Copy)]
 enum Level {}
@@ -71,6 +71,10 @@ struct S<const U: bool> {
     lsel: u16,
 }
 
+/// No picture: an empty enum, no picture path kept.
+#[derive(Clone, Copy, PartialEq)]
+enum No {}
+
 impl<const U: bool> App for S<U> {
     type Page = Page;
     type Flag = Flag;
@@ -79,7 +83,9 @@ impl<const U: bool> App for S<U> {
     type Txt = Txt;
     type Level = Level;
     type List = List;
-    type Exit = ();
+    type Exit = No;
+    type Picture = No;
+    type Theme = minimal_ui::DefaultTheme;
     const EDIT: Edit = if U { Edit::UpDown } else { Edit::Select };
 
     fn sel(&mut self, id: Sel) -> &mut u8 {
@@ -242,7 +248,7 @@ impl<const U: bool> Sim<U> {
         let bitmap: &'static mut [u8] = Box::leak(vec![0u8; buffer_len(SCREEN.width_px, SCREEN.tile_rows())].into_boxed_slice());
         let map: &'static mut [u8] = Box::leak(vec![0u8; map_len(SCREEN.width_px, SCREEN.tile_rows())].into_boxed_slice());
         let ui: &'static Ui<S<U>> = Box::leak(Box::new(ui));
-        let mut menu = Menu::new(&SCREEN, display, Memory { bitmap, map }, ui);
+        let mut menu: Menu<'_, _, _, _, 2> = Menu::new(&SCREEN, display, Memory { bitmap, map }, ui);
         menu.update(Event::Refresh, st).unwrap();
         Sim { m, menu, y_off }
     }

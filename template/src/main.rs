@@ -43,5 +43,5 @@ fn main() {
         std::fs::create_dir_all(d).unwrap();
     }
     let mut state = State::new();
-    print!("{}", minimal_ui::sim::preview(&SCREEN, &UI, &mut state, &line, dir.as_deref()));
+    print!("{}", minimal_ui::sim::preview::<_, 2, 240>(&SCREEN, &UI, &mut state, &line, dir.as_deref()));
 }

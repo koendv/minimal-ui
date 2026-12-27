@@ -369,8 +369,8 @@ fn backlight(brightness: u8) {
 
 /// The stand-in clock a minute on: year (2 digits), month, day, hour,
 /// minutes.
-fn tick(c: &mut [u8; 5]) {
-    const DAYS: [u8; 12] = [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
+fn tick(c: &mut [i16; 5]) {
+    const DAYS: [i16; 12] = [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
     let [y, m, d, h, min] = c;
     *min += 1;
     if *min < 60 {
@@ -383,7 +383,7 @@ fn tick(c: &mut [u8; 5]) {
     }
     *h = 0;
     *d += 1;
-    let days = DAYS[(*m as usize).clamp(1, 12) - 1] + (*m == 2 && *y % 4 == 0) as u8;
+    let days = DAYS[(*m as usize).clamp(1, 12) - 1] + (*m == 2 && *y % 4 == 0) as i16;
     if *d <= days {
         return;
     }
@@ -573,7 +573,7 @@ fn main() -> ! {
     // entered
     let mut state = Tool::new(env!("BUILD_DATE"), free_ram, backlight);
     say!("arm_can_tool menus, built ", env!("BUILD_DATE"), "; free RAM ", free_ram(), " bytes\n");
-    let mut menu = Menu::new(&SCREEN, display, mem, &UI_EN);
+    let mut menu: Menu<'_, _, _, _, 2> = Menu::new(&SCREEN, display, mem, &UI_EN);
     if cfg!(feature = "bench") {
         MENU_BASE.store(cortex_m::register::msp::read() as usize, core::sync::atomic::Ordering::Relaxed);
         println!("menu: Menu {} bytes", core::mem::size_of_val(&menu));

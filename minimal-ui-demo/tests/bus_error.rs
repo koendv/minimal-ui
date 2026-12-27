@@ -100,7 +100,7 @@ fn menu(state: &mut Demo) -> Setup {
         bitmap: Box::leak(vec![0u8; buffer_len(240, 1)].into_boxed_slice()),
         map: Box::leak(vec![0u8; map_len(240, 1)].into_boxed_slice()),
     };
-    let mut menu = Menu::new(&SCREEN, display, mem, &UI_EN);
+    let mut menu: Menu<'_, _, _, _, 2> = Menu::new(&SCREEN, display, mem, &UI_EN);
     menu.update(Event::Refresh, state).unwrap();
     m.borrow_mut().take_rows();
     (menu, m, y_off, plan)

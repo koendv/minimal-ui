@@ -1,0 +1,28 @@
+levels 15, opt-level s:
+  the call 25.8 cycles; a row the ring misses 67.9 besides the call
+  ring         rows lit px      row   missed   walks   bands   fills    rest   per touched row: walks bands fills rest
+  r 10, w 2      23    196    38206    14728    8403   12713    2649    -288     365   553   115  -13   f3f139ed
+  r 40, w 5      85   1476   100827    10520   33935   44473   13590   -1692     399   523   160  -20   8cec3d35
+  r 100, w 12   213   8112   249783     1832   86723  111902   53909   -4584     407   525   253  -22   80ba6475
+  disc r 30     121  11513   120685     8077   31604   42727   41136   -2860     261   353   340  -24   f919086a
+levels 15, opt-level 3:
+  the call 20.9 cycles; a row the ring misses 50.8 besides the call
+  ring         rows lit px      row   missed   walks   bands   fills    rest   per touched row: walks bands fills rest
+  r 10, w 2      23    196    33595    11012    8540   13497    2992   -2447     371   587   130 -106   f3f139ed
+  r 40, w 5      85   1476    92701     7866   26207   47064   14560   -2997     308   554   171  -35   8cec3d35
+  r 100, w 12   213   8112   230035     1370   62725  118452   51241   -3754     294   556   241  -18   80ba6475
+  disc r 30     121  11513   114482     6039   23274   45767   42140   -2739     192   378   348  -23   f919086a
+levels 3, opt-level s:
+  the call 26.5 cycles; a row the ring misses 72.1 besides the call
+  ring         rows lit px      row   missed   walks   bands   fills    rest   per touched row: walks bands fills rest
+  r 10, w 2      23    164    38813    15651    7279   12044    2949     889     317   524   128   39   2aac508d
+  r 40, w 5      85   1412   101438    11179   33027   43794   14049    -612     389   515   165   -7   f527b665
+  r 100, w 12   213   7968   250357     1947   86248  111051   54638   -3528     405   521   257  -17   b6d0b695
+  disc r 30     121  11441   122398     8582   30972   42832   42183   -2172     256   354   349  -18   ca473a8e
+levels 3, opt-level 3:
+  the call 26.5 cycles; a row the ring misses 45.1 besides the call
+  ring         rows lit px      row   missed   walks   bands   fills    rest   per touched row: walks bands fills rest
+  r 10, w 2      23    164    31662     9792    7835   13726    4647   -4339     341   597   202 -189   2aac508d
+  r 40, w 5      85   1412    89844     6994   24811   46546   16911   -5419     292   548   199  -64   f527b665
+  r 100, w 12   213   7968   224716     1218   59883  115690   54939   -7015     281   543   258  -33   b6d0b695
+  disc r 30     121  11441   110688     5369   21611   44315   44154   -4762     179   366   365  -39   ca473a8e

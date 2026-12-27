@@ -1,0 +1,18 @@
+[package]
+name = "primitives-ffi"
+version = "0.0.0"
+description = "The primitives for the C benches on the Nucleo-G0B1RE (../bench/nucleo)"
+edition = "2024"
+license = "MIT-0 AND MIT"
+publish = false
+
+[lib]
+crate-type = ["staticlib"]
+
+[features]
+levels3 = ["primitives/levels3"]
+
+[dependencies]
+primitives = { path = "..", features = ["celis"] }
+minimal-draw = { path = "../../minimal-draw" }
+minimal-ui = { path = "../../minimal-ui" }

@@ -21,8 +21,8 @@ use embassy_stm32::pac::spi::vals::Ftlvl;
 use embassy_stm32::pac::{DMA1, DMAMUX1, RCC, SPI1};
 use minimal_ui::Bus;
 
-/// a pixel row in the board's pixel format, 240 pixels
-pub const ROW: usize = minimal_ui::tx_len::<crate::Fmt>(240);
+/// a pixel row in the board's pixel format, WIDTH pixels
+pub const ROW: usize = minimal_ui::tx_len::<crate::Fmt>(crate::WIDTH as u16);
 /// DMAMUX request of SPI1_TX (RM0444, table DMAMUX)
 const SPI1_TX: u8 = 17;
 /// DMA1 channel 1, DMAMUX channel 0

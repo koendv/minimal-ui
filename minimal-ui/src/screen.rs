@@ -8,6 +8,7 @@
 //! even tile in the low nibble; a clut of 16 entries.
 
 use crate::clut::PixelFormat;
+pub use minimal_display::clut::get_nibble;
 
 /// The screen: its size in pixels, a multiple of 8, and the zones of the
 /// roles in tile rows from the top: status, title, content, back. Pixels
@@ -61,11 +62,6 @@ pub const fn tx_len<F: PixelFormat>(width_px: u16) -> usize {
 /// the first in the high bits.
 pub fn get_code(row: &[u8], x: usize) -> u8 {
     (row[x >> 2] >> (6 - 2 * (x & 3))) & 3
-}
-
-pub fn get_nibble(map: &[u8], tile: usize) -> u8 {
-    let b = map[tile >> 1];
-    if tile & 1 != 0 { b >> 4 } else { b & 0x0F }
 }
 
 pub fn set_nibble(map: &mut [u8], tile: usize, v: u8) {

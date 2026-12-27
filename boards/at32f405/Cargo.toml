@@ -8,6 +8,7 @@ publish = false
 
 [dependencies]
 minimal-ui = { path = "../../minimal-ui" }
+minimal-draw = { path = "../../minimal-draw", optional = true }
 at32f4xx-pac = { version = "0.4.0", features = ["at32f405", "rt", "critical-section"] }
 cortex-m = { version = "0.7.7", features = ["critical-section-single-core"] }
 cortex-m-rt = "0.7.5"
@@ -32,6 +33,15 @@ bench = []
 # the template's user interface (template/src/forms.rs) instead of the demo
 # menu: a status row of 24 pixels, 24-pixel icons, six content rows
 template = []
+# the menu at 4 or 8 bits a pixel, in strips of STRIP pixel rows (STRIP in
+# the environment at build time, default 8); without either, 2 bpp; the
+# template at 2 bpp only
+bpp4 = []
+bpp8 = []
+# the oscilloscope example (tests/oscilloscope/scope.rs) in place of the demo:
+# a picture beside the menu, at 8 or 4 bpp (bpp8, bpp4), else 2 bpp; its
+# theme, the oscilloscope's, by its type in App; the fonts of its forms only
+picture = ["dep:minimal-draw"]
 
 [profile.release]
 # size first (INTENT.md, the limits); for speed, the whole firmware at
