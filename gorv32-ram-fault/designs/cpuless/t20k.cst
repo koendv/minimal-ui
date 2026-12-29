@@ -1,4 +1,4 @@
-// Tang Nano 20K: the pins of clut-dma's GoRV32 build
+// Tang Nano 20K: clock, reset button, leds, UART
 IO_LOC "clk27" 4;
 IO_PORT "clk27" IO_TYPE=LVCMOS33 PULL_MODE=UP;
 IO_LOC "btn_s1" 88;

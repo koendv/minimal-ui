@@ -1,12 +1,24 @@
 #!/bin/sh
-# Load a test program into the GoRV32 through openocd (a CMSIS-DAP probe on
-# JTAG), run it, and dump its results.  The bitstream already in the FPGA.
-#   run.sh ELF PROG RESULTS SECONDS OUT.bin
-# e.g. run.sh btestx-ext.elf 0x40000000 0x40003000 90 results/x-ext-1.bin
-# btest-* take about 60 s, btest16-* and btestx-* 40 to 90 s; speed-* 1 s.
-set -e
-O=${OPENOCD:-/opt/xpack-openocd-0.12.0-4/bin/openocd}
-CFG=${RV_CFG:-$HOME/src/clut-dma/fpga/tang_nano_20k_riscv/rv.cfg}
-$O -f "$CFG" -c "init; halt; load_image $1; verify_image $1; mww $3 0 4; \
-  resume $2; sleep $(($4 * 1000)); halt; dump_image $5 $3 1556; shutdown" 2>&1 | grep -E "^diff|Error" || true
-python3 "$(dirname "$0")/show.py" "$5"
+# Load a test program into the GoRV32 with openocd (a CMSIS-DAP probe on
+# JTAG), run it, and dump its results. The bitstream is already in the FPGA.
+#   run.sh PROGRAM.elf OUT [RUNS]     results in OUT-1.bin, OUT-2.bin, ...
+# Before and after each run the program in RAM is compared with the ELF.
+# OPENOCD: the openocd to use. SECONDS_RUN: how long a run gets, default 4; at
+# 24 MHz the test of 16 KiB takes 1.5 s, of 32 KiB 3 s, at 12 MHz twice that.
+O=${OPENOCD:-openocd}
+D=$(dirname "$0")
+ELF=$1; OUT=$2; RUNS=${3:-1}; T=${SECONDS_RUN:-4}
+PROG=0x$(od -An -tx4 -j24 -N4 "$ELF" | tr -d ' ')   # the entry point
+RES=$(printf '0x%x' $((PROG + 0x3000)))
+cmds="init"; files=
+i=1
+while [ $i -le "$RUNS" ]; do
+  rm -f "$OUT-$i.bin"
+  cmds="$cmds; halt; load_image $ELF; verify_image $ELF; mww $RES 0; resume $PROG; \
+    sleep $((T * 1000)); halt; verify_image $ELF; dump_image $OUT-$i.bin $RES 1880"
+  files="$files $OUT-$i.bin"
+  i=$((i + 1))
+done
+"$O" -f "$D/rv.cfg" -c "$cmds; shutdown" > "$OUT.log" 2>&1 || { tail -n 15 "$OUT.log"; exit 1; }
+rm -f "$OUT.log"
+python3 "$D/show.py" $files

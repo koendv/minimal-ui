@@ -1,7 +1,5 @@
-// top: Tang Nano 20K, the bare Gowin GoRV32 (IP netlist of clut-dma's
-// fpga/tang_nano_20k_riscv, On-Chip RAM 32 KiB), a test of its On-Chip RAM.
-// Nothing attached: the AHB slave port ready with zeros, the AHB master port
-// idle, the APB ready with zeros, no interrupts.
+// top: Tang Nano 20K, the Gowin GoRV32 alone, On-Chip RAM 32 KiB, every
+// port tied off: a test of its On-Chip RAM.
 //   clock: 27 MHz crystal, rPLL to 24 MHz, for the AHB and the APB
 //   debug: GoRV32 JTAG on headers J6 and J5; UART1 to the BL616
 
@@ -19,7 +17,7 @@ module top (
 
   // clock: 27 MHz * (FBDIV_SEL + 1) / (IDIV_SEL + 1) = 27 * 8 / 9 = 24 MHz,
   // pfd 27 / 9 = 3 MHz, vco 24 * 32 = 768 MHz.
-  // GoRV32 does not close at 50 or 48 MHz on the GW2AR-18: Fmax about 35 MHz.
+  // GoRV32 does not close at 50 or 48 MHz on the GW2AR-18: see the timing report.
   wire hclk, pll_lock;
 
   rPLL #(

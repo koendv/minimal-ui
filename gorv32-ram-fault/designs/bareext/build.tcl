@@ -5,7 +5,7 @@ add_file ahb_ram.v
 add_file bare.cst
 add_file bare.sdc
 set_option -top_module top
-set_option -output_base_name bareext_rv
+set_option -output_base_name bareext
 set_option -use_sspi_as_gpio 1
 set_option -use_ready_as_gpio 1
 set_option -use_done_as_gpio 1

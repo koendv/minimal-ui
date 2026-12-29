@@ -1,109 +1,179 @@
-# Stores corrupt the GoRV32's On-Chip RAM
+# GoRV32: a store to the On-Chip RAM clears bits of the word stored before it
 
-The material for an issue with Gowin. A store by the GoRV32 to its On-Chip RAM
-can change a bit in a word stored a moment before. The same stores to a plain
-block RAM on the GoRV32's AHB slave port are correct; the block RAM alone,
-without a CPU, is correct.
+A loop that stores words from high to low addresses in the On-Chip RAM of the
+Gowin GoRV32 corrupts them: some bits that were written as 1 read as 0. The
+same loop on a block RAM on the AHB slave port of the same GoRV32, in the same
+bitstream, has no errors. No read is needed:
 
-## The setup
+```
+1:  mul  a4, a5, a6      # the value: from the address and a seed
+    xor  a4, a4, a0
+    sw   a4, 0(a5)
+    addi a5, a5, -4
+    bgeu a5, t1, 1b
+```
 
-- Board: Sipeed Tang Nano 20K, GW2AR-LV18QN88C8/I7.
-- Gowin EDA 1.9.12.04, Linux; the IP Gowin_GoRV32 1.0 (`IDE/ipcore/GowinGoRV32`).
-- The GoRV32 at 24 MHz (hclk, from the rPLL on the 27 MHz crystal); timing met
-  in every design.
-- openocd 0.12.0 (xPack), a CMSIS-DAP probe on the soft core's JTAG pins
-  (TCK 73, TMS 74, TDI 75, TDO 76); the RISC-V debug module of the IP.
-- misa 0x40001104: RV32IMC.
-
-## The test: btest
-
-`prog/btest.c`, run by the core from On-Chip RAM, over a region of 32 KiB
-(`btest`) or 16 KiB (`btest16`, `btestx`). Six seeds, each seven passes:
-
-| pass | |
+| this loop, 24,576 words stored | wrong words |
 |---|---|
-| 0, 1 | byte stores, ascending, then descending |
-| 2, 3 | halfword stores, ascending, then descending |
-| 4, 5 | word stores, ascending, then descending |
-| 6 | read a byte, change one nibble, store it |
+| On-Chip RAM, 0x40004000 | 613 and 626, two runs |
+| block RAM on the AHB slave port, 0xE8000000 | 0 |
 
-The values come from a hash of the address and the seed. Each store is read
-back at once, and the whole region again after the pass. The first 96 wrong
-bytes are recorded: pass, address, value read, value wanted.
+**Expected:** every word reads as it was written.
 
-## The results
+**Actual:** about 2.5 % of the words have lost one or more bits.
 
-Each run is the six seeds; "wrong bytes" counts the reads that were wrong.
+**Impact:** compiled C code can contain such a loop, for example a copy or a
+fill from the end to the start. Whether it fails depends on the instructions in
+the loop, so a program can start to fail after an unrelated change.
 
-| design | IP configuration | region tested | wrong bytes a run |
-|---|---|---|---|
-| clut-dma's RISC-V build | 64 KiB, all ports | upper 32 KiB | 2,513 to 2,665 |
-| | | lower 32 KiB | 3,784 |
-| `bare64` | 64 KiB, AHB master and slave, APB slave, all tied off | each 32 KiB half | 2,484 to 3,386 |
-| `bare32` | 32 KiB, the same ports | each 16 KiB half | 1,147 to 1,474 |
-| `baremin` | 32 KiB, UART1 only, no other port | each 16 KiB half | 892 to 1,224 |
-| `bareext` | 32 KiB, all ports; 16 KiB block RAM on the AHB slave port | the block RAM, 0xE8000000 | 0, two runs |
-| | | On-Chip RAM, 0x40004000, the same program | 952 |
-| `cpuless` | no CPU: the same passes by a state machine, 16 KiB block RAM, 32 bits with byte enables | all | 0 in 409 rounds |
+## Setup
 
-What the wrong bytes look like:
+- Sipeed Tang Nano 20K, GW2AR-LV18QN88C8/I7. One board tested.
+- Gowin EDA V1.9.12.04 (89079), Linux; Gowin_GoRV32 1.0.
+- GoRV32 at 24 MHz, from the rPLL; one design at 12 MHz. No setup or hold violations in any design;
+  Fmax of the GoRV32's clock 29.2 to 31.3 MHz. The timing reports are included.
+- A CMSIS-DAP probe on the JTAG pins of the GoRV32: TCK 73, TMS 74, TDI 75,
+  TDO 76. OpenOCD 0.12.0.
 
-- The read right after the store is always correct; the wrong value shows
-  only after later stores.
-- Only the descending passes (1, 3, 5) produce them; a store disturbs the word
-  stored just before, at the address above.
-- After descending byte stores: byte 3 of a word, one bit lost. After
-  descending halfword stores: bytes 2 and 3. After descending word stores:
-  mostly byte 0 of the word above.
-- The addresses differ between bitstreams, and between runs on one bitstream.
+## Reproduce
 
-The Cortex-M1 (Gowin_EMPU_M1, same board, same software) shows a related fault
-in its DTCM: a write changes a bit of the word next to it, found as one wrong
-byte after a firmware load by openocd.
+The zip has the bitstream and the test programs. With openFPGALoader, openocd
+and python3 on the PATH, in this directory:
 
-## Speed: the On-Chip RAM and the block RAM on the AHB slave port
+```
+openFPGALoader -b tangnano20k designs/bareext/impl/pnr/bareext.fs
+sh prog/run.sh prog/sweep-ext.elf    ext       # block RAM: 0 wrong
+sh prog/run.sh prog/sweep-onchip.elf onchip    # On-Chip RAM: wrong words
+```
 
-`prog/speed.c`, cycles a loop iteration (one load or store, three loop
-instructions), at 24 MHz:
+`run.sh` loads the program over JTAG, compares it with the ELF before and
+after the run, and reads the results. A run takes a few seconds.
+`sh prog/run_all.sh` repeats all the measurements below.
 
-| | AHB slave block RAM (one wait state) | On-Chip RAM |
-|---|---|---|
-| word store | 4.0 | 5.0 |
-| byte store | 3.0 | 4.0 |
-| word load | 7.0 | 6.0 |
-| byte load | 10.0 | 9.0 |
+## The smallest loops: sweep
 
-## The files
+`prog/sweep.c`: the loop above in 128 variants, 24,576 words stored in each.
+Stores down or up; with or without a read of the word right after its store;
+the store instruction halfway or at the start of a 32-bit word of the program;
+0 to 15 nops before the next store. The program itself also runs from the
+On-Chip RAM. Wrong words in the first run of `bareext`:
+
+| loop | 0 nops | 1 | 2 | 3 | 4 to 15 |
+|---|---|---|---|---|---|
+| down, store | 613 | 0 | 0 | 0 | 0 |
+| down, store, aligned | 606 | 0 | 0 | 0 | 0 |
+| down, store and read | 0 | 0 | 581 | 857 | 847 to 976 |
+| down, store and read, aligned | 0 | 0 | 0 | 0 | 0 |
+| up, all four | 0 | 0 | 0 | 0 | 0 |
+
+**The same 16 variants fail, and the same 112 do not, in all five designs with
+a GoRV32**: 32 and 64 KiB, all ports or UART1 only, 24 and 12 MHz.
+
+In these 10 runs, 131,137 wrong words:
+
+- All have address bit 2 set.
+- Every wrong bit is a 1 that reads as 0: 139,365 bits. No 0 reads as 1.
+- The next store goes to the word below, where only address bit 2 differs.
+  That word has a 0 at 133,328 of the 139,365 lost bits, 96 %. By chance this
+  would be about half.
+
+So it looks as if a store sometimes also clears bits in the word stored just
+before it, where the new data is 0. This is an interpretation of the data; the
+source of the IP is encrypted.
+
+## A larger test: btest
+
+`prog/btest.c`, six seeds. For each seed, seven passes over the region:
+
+| pass | stores |
+|---|---|
+| 0, 1 | bytes, ascending, then descending |
+| 2, 3 | halfwords, ascending, then descending |
+| 4, 5 | words, ascending, then descending |
+| 6 | words, then one nibble of each byte changed, ascending |
+
+The values are computed from the address and the seed. Each store is read back
+at once, and the whole region again after the pass. The program runs from the
+half of the On-Chip RAM that is not tested; its results and stack are there too.
+
+### Results
+
+Wrong bytes in a run, the lowest and highest of 5 runs. The number varies a
+few percent from run to run:
+
+| design | On-Chip RAM | ports of the GoRV32 | region tested | wrong bytes |
+|---|---|---|---|---|
+| `bareext` | 32 KiB | all; block RAM on the AHB slave port | the block RAM, 16 KiB | 0 |
+| | | | On-Chip RAM, upper 16 KiB | 559 to 574 |
+| `bareext12` | as `bareext`, at 12 MHz | | the block RAM, 16 KiB, 2 runs | 0 |
+| | | | On-Chip RAM, upper 16 KiB | 527 to 558 |
+| `bare32` | 32 KiB | all, tied off | upper 16 KiB | 1,244 to 1,262 |
+| | | | lower 16 KiB | 894 to 912 |
+| `baremin` | 32 KiB | UART1 only | upper 16 KiB | 796 to 830 |
+| | | | lower 16 KiB | 862 to 886 |
+| `bare64` | 64 KiB | all, tied off | upper 32 KiB | 1,870 to 1,932 |
+| | | | lower 32 KiB | 2,738 to 2,801 |
+
+The block RAM alone, without a CPU (`cpuless`): passes 0 to 5 by a state
+machine at 27 MHz, 16 KiB, 1,048 rounds, no errors.
+
+Half the clock gives nearly the same number of errors, mostly at the same
+addresses. The bitstreams of `bareext` and `bareext12` have the same placement
+and routing, and differ only in the PLL. So this is not a setup time problem.
+
+In the 40 runs with errors, 48,124 wrong bytes:
+
+- Every wrong bit is a 1 that reads as 0: 49,117 bits. No 0 reads as 1.
+- No read right after a store is wrong.
+- A second read of a wrong byte always gives the same wrong value.
+- All errors are in passes 3 and 5: halfwords and words, descending.
+
+A run records the first 16 wrong bytes of each pass number. In these 1,280
+wrong bytes (`python3 prog/analyse.py prog/results/ba*.bin`):
+
+- All are in a word with address bit 2 set, as in sweep.
+- The next store goes to the word below, where only address bit 2 differs. Of
+  the 1,284 bits lost, that word has a 0 at the same bit for 1,247, and a 1
+  for 37. By chance this would be about half.
+
+## Questions
+
+1. Is this a known fault of the GoRV32 1.0 On-Chip RAM?
+2. Is there a fix, or a setting that avoids it?
+3. Are other devices, such as the GW5A, affected?
+
+## Files
 
 | path | |
 |---|---|
-| `ip/gorv32_64k/`, `ip/gorv32_32k/` | the IP's `.ipc`: 64 and 32 KiB, AHB master, AHB slave, APB slave, UART1, user interrupts; the netlist `gowin_gorv32.v` generated from it, not in git |
-| `ip/gorv32_min/` | the minimal IP: `gorv32_config.vh` (`ONCHIP_RAM_SIZE 13`, `UART1_SUPPORT`), the GowinSynthesis project of the IP's own sources; its netlist generated, not in git |
-| `designs/bare64`, `bare32`, `baremin` | the IP alone: clocks, reset, JTAG, UART; every port tied off |
-| `designs/bareext` | `bare32` with `ahb_ram.v` on the AHB slave port: 16 KiB, every access one wait state, no write buffer; `tb.v` its testbench (iverilog) |
-| `designs/cpuless` | the block RAM test without a CPU: `top.v`, the passes of btest as a state machine, a line on the UART (115200) a round; `tb.v`, with a fault model (`-DFAULT`) |
-| `prog/` | `btest.c` (32 KiB), `btest16.c` (16 KiB), `btestx.c` (16 KiB, with the cycles), `speed.c`; `start.S`, `link.ld`; `host.c`, btest on the PC; `build.sh`, `run.sh`, `show.py` |
-| `prog/results/` | the result dumps: `bare-*` (bare64), `b32-*` (bare32), `bm-*` (baremin), `res-*` (clut-dma's build), `x-*` (bareext) |
+| `designs/` | the designs, `build.sh`. In the zip also the bitstreams and the timing and place-and-route reports, in `impl/pnr/` |
+| `designs/bareext/ahb_ram.v` | the block RAM on the AHB slave port, one wait state; `tb.v` its testbench |
+| `designs/cpuless/` | a test of the block RAM by a state machine, without a CPU, a line on the UART a round; `tb.v`, with an injected fault with `-DFAULT` |
+| `ip/` | the three configurations of the GoRV32, `gen.sh` |
+| `prog/` | the test programs, `sweep.c` and `btest.c`, `build.sh`, `run.sh`, `run_all.sh`, `show.py`, `analyse.py`; `speed.c`, the cycles of a load and a store on both RAMs. In the zip also the ELFs |
+| `prog/results/` | the results of every run |
+| `gowin.sh` | where the Gowin EDA is |
+| `make_zip.sh` | makes the zip |
 
-## To reproduce
+## Build from source
 
-The netlists of the IP are generated (below), the rest is here:
+The netlists of the GoRV32 are Gowin's IP and are not included. `gen.sh`
+generates them from the installed Gowin EDA, as the IP Core Generator does;
+for the 32 and 64 KiB configurations the `.ipc` is there too.
 
 ```
-cd designs/bareext
-G=/opt/Gowin_V1.9.12.04
-env LD_LIBRARY_PATH=$G/IDE/lib $G/IDE/bin/gw_sh build.tcl
-openFPGALoader -b tangnano20k impl/pnr/bareext_rv.fs
-cd ../../prog; sh build.sh
-sh run.sh btestx-ext.elf 0x40000000 0x40003000 90 results/ext.bin
-sh run.sh btestx-onchip.elf 0x40000000 0x40003000 90 results/onchip.bin
+export GOWIN=/opt/Gowin_V1.9.12.04
+sh ip/gen.sh          # the netlists, about 2 minutes
+sh designs/build.sh   # the bitstreams, about 1 minute
+sh prog/build.sh      # the test programs, with xPack riscv-none-elf-gcc 15.2.0
 ```
 
-On Ubuntu `gw_sh` may need `LD_PRELOAD=/usr/lib/x86_64-linux-gnu/libfreetype.so.6`.
-`run.sh` takes openocd's configuration from clut-dma
-(`fpga/tang_nano_20k_riscv/rv.cfg`), or from `RV_CFG`.
-First the netlists: for `ip/gorv32_64k` and `ip/gorv32_32k`, in the IP
-Core Generator of the Gowin IDE, load the `.ipc` and generate
-`gowin_gorv32.v` in its directory; for `ip/gorv32_min`, there,
-`GowinSynthesis -prj gowin_gorv32.prj`, then rename `gowin_gorv32.vg` to
-`gowin_gorv32.v`.
+For the 32 KiB configuration, the core generated in the Gowin IDE gives the same
+bitstream of `bareext` as the core generated by `gen.sh`; only the creation time
+in the file differs.
+
+A changed design has its errors at other addresses, and another number of them.
+
+## Licence
+
+MIT No Attribution (MIT-0).

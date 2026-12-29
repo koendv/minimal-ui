@@ -1,6 +1,8 @@
-# generated: the IP's netlists by Gowin EDA (from the .ipc, or for
-# gorv32_min by GowinSynthesis), the ELFs by prog/build.sh
+# generated: the IP's netlists by ip/gen.sh, the bitstreams by
+# designs/build.sh, the ELFs by prog/build.sh, the zip by make_zip.sh
 ip/*/gowin_gorv32.v
-prog/*.elf
+ip/*/build/
 designs/*/impl/
 designs/*/build.log
+prog/*.elf
+build/

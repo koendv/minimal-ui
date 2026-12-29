@@ -16,5 +16,5 @@ LANG=0
 SRAM_Size=64KB
 Synthesis_tool=GowinSynthesis
 User_Interrupts=true
-createin_path=/home/koen/src/clut-dma/fpga/tang_nano_20k_riscv/src/gowin_gorv32
+createin_path=.
 key_ip_device_id=gw2ar18c-000
