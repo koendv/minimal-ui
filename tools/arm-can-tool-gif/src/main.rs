@@ -20,9 +20,9 @@ mod fonts {
 mod tool {
     include!("../../../minimal-ui-demo/demo/arm_can_tool.rs");
 }
-use tool::{Page, Tool, SCREEN, UI_EN, UI_ZH};
+use tool::{Page, Tool, LANGUAGE_OK, SCREEN, UI_EN, UI_ZH};
 
-use Event::{Back, Home, Next as N, Prev as P, Select as S};
+use Event::{Back, Next as N, Prev as P, Select as S};
 
 /// the sequence: an event, then how long its frame shows (ms)
 const KEYS: &[(Option<Event>, u32)] = &[
@@ -35,15 +35,15 @@ const KEYS: &[(Option<Event>, u32)] = &[
     (Some(N), 500), (Some(N), 500), (Some(N), 500), (Some(N), 500), (Some(N), 500), (Some(N), 500), (Some(N), 500), (Some(N), 500),
     (Some(S), 700), (Some(N), 900), (Some(Back), 900),
     // DISPLAY: the brightness down and up again, then the language:
-    // Chinese and back (the menu starts again in it, as the board)
+    // Chinese, on the form LANGUAGE changed back, its OK to the main menu
     (Some(N), 500), (Some(N), 500), (Some(N), 500), (Some(N), 700), (Some(S), 700),
     (Some(N), 700), (Some(S), 700),
     (Some(P), 400), (Some(P), 400), (Some(P), 400), (Some(P), 400), (Some(P), 400), (Some(P), 400),
     (Some(N), 400), (Some(N), 400), (Some(N), 400), (Some(N), 700), (Some(S), 700),
     (Some(P), 700), (Some(S), 700), (Some(N), 700), (Some(S), 1400),
-    (Some(S), 700), (Some(N), 700), (Some(S), 1000),
-    // ABOUT: home, prev wraps to the last entry
-    (Some(Home), 900), (Some(P), 900), (Some(S), 2500),
+    (Some(P), 700), (Some(S), 700), (Some(N), 700), (Some(S), 1000), (Some(S), 900),
+    // ABOUT: prev wraps to the last entry
+    (Some(P), 900), (Some(S), 2500),
 ];
 
 fn ram() -> u32 {
@@ -74,7 +74,7 @@ fn main() {
             if !menu.editing() && state.settings.language != shown {
                 shown = state.settings.language;
                 menu.set_ui(if shown == 1 { &UI_ZH } else { &UI_EN });
-                menu.goto(Page::Display, 0, &mut state);
+                menu.goto(Page::Language, LANGUAGE_OK, &mut state);
                 menu.update(Event::Refresh, &mut state).unwrap();
             }
         }

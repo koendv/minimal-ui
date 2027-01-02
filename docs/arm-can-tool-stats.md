@@ -23,6 +23,8 @@ A step every 24 pixels of drag; a faster drag steps a value by 2 or 5 instead of
 
 ## Content
 
+On the code of `4ae51e1`; since then one form more per language, LANGUAGE, of three items: a label, an option, a button.
+
 | | |
 |---|---|
 | screens (forms) | 17 per language, 2 languages (English, Chinese): 34 |

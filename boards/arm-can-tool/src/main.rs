@@ -16,8 +16,9 @@
 //! is printed on the console. Where arm_can_tool reboots (a new mode, set
 //! clock), the console then says so, and OK goes to the main menu; the display settings apply as
 //! they change, and Back goes back (arm_can_tool reboots there too). A new
-//! language takes effect at once: the menu goes on in it on the display
-//! form. The clock is a stand-in too, from TMR2, from 26-11-20 12:00.
+//! language takes effect at once: the menu goes on in it on the form
+//! LANGUAGE, to change it back, or OK to the main menu. The clock is a
+//! stand-in too, from TMR2, from 26-11-20 12:00.
 //!
 //! The board (at32f405-app, applications/pinout.h): SPI3 SCK PB12, MOSI
 //! PB2 (mux 6), CS PD2, DC PC12, RST PF5, TOUCH_RST PF4 (held high),
@@ -57,7 +58,7 @@ use minimal_ui::{Bus, Display, Event, Memory, Menu, Panel, Rgb444};
 mod tool {
     include!("../../../minimal-ui-demo/demo/arm_can_tool.rs");
 }
-use tool::{Page, Tool, SCREEN, UI_EN, UI_ZH};
+use tool::{Page, Tool, LANGUAGE_OK, SCREEN, UI_EN, UI_ZH};
 
 /// the core clock
 const HZ: u32 = 216_000_000;
@@ -412,13 +413,13 @@ fn print_hooks(state: &mut Tool) {
 }
 
 /// After an update: a new language once the option is no longer edited: the
-/// menu goes on in it, on the display form.
+/// menu goes on in it, on the form LANGUAGE, the focus on OK.
 fn follow<B: Bus>(menu: &mut Menu<'_, Tool, B>, state: &mut Tool, shown: &mut u8) {
     print_hooks(state);
     if !menu.editing() && state.settings.language != *shown {
         *shown = state.settings.language;
         menu.set_ui(if *shown == 1 { &UI_ZH } else { &UI_EN });
-        menu.goto(Page::Display, 0, state);
+        menu.goto(Page::Language, LANGUAGE_OK, state);
         let _ = menu.update(Event::Refresh, state);
         print_hooks(state);
     }

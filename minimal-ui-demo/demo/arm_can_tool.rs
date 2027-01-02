@@ -32,6 +32,7 @@ pub enum Page {
     SerialEnable,
     Can,
     Display,
+    Language,
     Settings,
     Recalled,
     Stored,
@@ -409,6 +410,8 @@ const CAN_SPEEDS: &[&str] = &["10000", "20000", "33333", "50000", "83333", "1000
 const POLLING_MS: &[&str] = &["1", "2", "5", "10", "20", "50", "100", "200", "500"];
 /// each language in its own: "English" 83 pixels, "中文" 48
 const LANGUAGES: &[&str] = &["English", "中文"];
+/// the OK of the form Language, its second field
+pub const LANGUAGE_OK: u8 = 1;
 
 /// the texts of a language
 pub struct Texts {
@@ -448,6 +451,7 @@ pub struct Titles {
     pub serial_enable: &'static str,
     pub can: &'static str,
     pub display: &'static str,
+    pub language: &'static str,
     pub settings: &'static str,
     pub settings_done: &'static str,
     pub about: &'static str,
@@ -468,6 +472,7 @@ pub const EN: Texts = Texts {
         serial_enable: "SERIAL ENABLE",
         can: "CANBUS",
         display: "DISPLAY",
+        language: "LANGUAGE",
         settings: "SETTINGS",
         settings_done: "SETTINGS",
         about: "ABOUT",
@@ -503,6 +508,7 @@ pub const ZH: Texts = Texts {
         serial_enable: "串口使能",
         can: "CAN总线",
         display: "显示",
+        language: "语言",
         settings: "设置",
         settings_done: "设定",
         about: "关于",
@@ -683,6 +689,17 @@ macro_rules! tool_ui {
                         Item::Label { x: 8, y: R[4], text: $t.display[4] },
                         Item::Check { x: CHECK_X, y: R[4], id: Flag::SwapButtons, text: "" },
                         Item::Button { x: BACK_X, y: BACK, text: $t.back, action: Action::Back, width: Width::Full },
+                    ],
+                },
+                // after a change of the language, in the new one, opened by the
+                // application (its menu.goto()), the focus on OK, field
+                // LANGUAGE_OK: the option to change it back, OK to the main menu
+                Form {
+                    id: Page::Language,
+                    items: &[
+                        Item::Label { x: 8, y: TITLE, text: $t.titles.language },
+                        Item::Option { x: 8, y: R[0], id: Sel::Language, width: 224, options: LANGUAGES },
+                        Item::Button { x: BACK_X, y: BACK, text: $t.ok, action: Action::Goto(Page::Main), width: Width::Full },
                     ],
                 },
                 Form {
