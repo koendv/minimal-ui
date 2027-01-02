@@ -217,7 +217,7 @@ Form { id: Page::Mode, items: &[
 ]},
 ```
 
-A choice screen is left by choosing an option; it needs no Back button. Elsewhere, a way back is a button: `Action::Back` goes back one form, and again from there, up to four levels deep; there is no back key.
+A choice screen is left by choosing an option; it needs no Back button. Elsewhere, a way back is a button: `Action::Back` goes back one form, and again from there, up to four levels deep; there is no back key. `Action::Goto` to the first form is the OK of a form that says an action is done: Back does not return from there (STYLE.md §4, rule 9).
 
 The cursor wraps: next on the last field goes to the first.
 

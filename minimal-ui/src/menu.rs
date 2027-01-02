@@ -770,9 +770,13 @@ impl<'a, A: App, B: Bus, F: PixelFormat, const BPP: u32, const W: usize, const H
     }
 
     /// A goto: the form at the place kept for it on the Back stack, the
-    /// newest; else at its first field.
+    /// newest; else at its first field. Nothing is above the first form:
+    /// the forms gone from forgotten.
     fn goto_form(&mut self, f: usize, state: &mut A) {
         let mut k = self.stack_pos;
+        if f == 0 {
+            self.stack_pos = -1;
+        }
         while k >= 0 {
             let place = self.stack[k as usize];
             if place.0 as usize == f {

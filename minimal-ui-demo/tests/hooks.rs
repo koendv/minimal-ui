@@ -125,6 +125,7 @@ static UI: Ui<State> = Ui {
             items: &[
                 Item::Text { x: 8, y: 40, label: "", id: Txt::T },
                 Item::Button { x: 8, y: 72, text: "Back", action: Action::Back, width: Width::Full },
+                Item::Button { x: 8, y: 104, text: "OK", action: Action::Goto(Page::Main), width: Width::Full },
             ],
         },
         Form {
@@ -225,6 +226,14 @@ fn back_on_the_first_form_enters_it_again() {
 #[test]
 fn home_forgets_the_forms_gone_from() {
     assert_eq!(calls(&[Select, Prev, Select, Home, Back]).0, ["enter Second", "enter Third", "enter Main", "enter Main"]);
+}
+
+/// A goto to the first form empties the stack: Main, Second, Third, its OK;
+/// Back enters Main again, not Third, whose action in enter() would be done
+/// twice (arm_can_tool's settings reset again)
+#[test]
+fn a_goto_to_the_first_form_forgets_the_forms_gone_from() {
+    assert_eq!(calls(&[Select, Prev, Select, Next, Select, Back]).0, ["enter Second", "enter Third", "enter Main", "enter Main"]);
 }
 
 #[test]

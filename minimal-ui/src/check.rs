@@ -242,6 +242,8 @@ const fn next(s: &State, a: Act) -> Option<Result<State, ()>> {
     let mut t = *s;
     let n = s[KEPT] as usize;
     match a {
+        // the first form: no form kept (menu.rs, goto_form())
+        Act::Goto(0) => Some(Ok([0; W])),
         Act::Goto(to) => {
             if STACK == 0 {
                 t[FORGOT] = 1;

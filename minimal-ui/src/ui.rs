@@ -167,6 +167,7 @@ pub enum Edit {
 
 /// What a button does.
 pub enum Action<A: App> {
+    /// to a form, the form left kept for Back; to the first form, none kept
     Goto(A::Page),
     /// back to the form before; with none, the first form
     Back,

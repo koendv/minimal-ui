@@ -84,8 +84,9 @@ Items: all fields; `App::changed`, `App::enter`.
 4. **MUST** say on the confirmation form what will happen, in its title and a `Label`: "RESET", "All settings to default". **AVOID** "Are you sure?". [NN/g, rule 3]
 5. **MUST** name the confirm button by its action, a verb: "Reset", "Store", "Reboot", not "OK" or "Yes". [NN/g, rule 4; Microsoft: "use a verb corresponding to the user action"; Apple writing: "almost always best to use a verb"]
 6. **MUST** give the focus to the safe choice when the confirmation form is entered: list the Back button first in `items`, the confirm button after it. The first field has the focus on entry. [NN/g, rule 6: "avoid … a default Yes answer"]
-7. **SHOULD** show the result of an action that has no visible effect (stored, recalled): a form with the title of the subject and one `Label` in the past tense ("Stored in preset 3"), and one button back. [Nielsen, heuristic 1: visibility of system status]
+7. **SHOULD** show the result of an action that has no visible effect (stored, recalled): a form with the title of the subject and one `Label` in the past tense ("Stored in preset 3"), and one button: "OK", a goto to the first form, or "Back", `Action::Back`. [Nielsen, heuristic 1: visibility of system status]
 8. **SHOULD** let an action happen in `enter` of the form that says it is done (rule 7): the action and its feedback are one. An action that cannot be undone reaches that form only through its confirmation form (rule 3): SETTINGS → STORE? → STORED.
+9. **MUST** leave a form whose `enter` changes something (stores, resets, sets the clock) by a goto to the first form or by `Action::Back` only. Any other button keeps the form, and a later Back enters it again and does the action again, unseen. After a confirmation form use the goto to the first form: Back returns to the question. A form whose `enter` only reads (the clock, the free RAM) may have any button. `check()` cannot see what `enter` does.
 
 Do:
 ```rust
@@ -177,13 +178,14 @@ There is no API for it yet (see the end): these rules are for when the author ha
 
 `check()` passes, and then, in the preview, for every form and every language (`cargo run -- … v`, `image` for colours):
 
-- [ ] Every form has a title, in capitals; every form but the first has a Back in the back zone (choice screens excepted).
+- [ ] Every form has a title, in capitals; every form but the first has a Back in the back zone (choice screens, and forms that say an action is done, excepted).
 - [ ] The menu is at most three forms deep; no "More…" forms.
 - [ ] The fields are in `items` in the order they are drawn, top to bottom; next walks down the screen.
 - [ ] `check()` is called for the `Ui` of every language (§6, rule 3): the grid of tiles and the tiles of the fields are checked in each.
 - [ ] No text from the state (`text()`, `list_text()`) runs off the screen at its longest.
 - [ ] Every action that cannot be undone has a confirmation form, Back first, a verb on the button; nothing routine has one.
 - [ ] Every action without a visible effect has a form that says it was done.
+- [ ] Every form whose `enter` changes something has only a goto to the first form or `Action::Back`: any other button keeps the form on the Back stack, and a later Back enters it again and does the action a second time (§4, rule 9).
 - [ ] One word for one thing; the same capitalisation everywhere; units on every number.
 - [ ] Every language has the same forms and the same items.
 - [ ] Every value is in the user's units, not a code.
